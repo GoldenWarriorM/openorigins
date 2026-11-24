@@ -44,6 +44,10 @@ public final class BackgroundMenu {
    *  after ~4s, the 4s give-up dropped the claim first and the navigator
    *  window was shown as a manual menu. */
   private static final long GIVE_UP_MS = 10000L;
+  /** When a menu command of ours last left the client. Stamped at the send
+   *  itself, not taken from the chat-command probe: the probe is diagnostics,
+   *  and a late answer must be recognised even without it. 0 = nothing sent. */
+  private static volatile long lastFetchSendMs;
   /** Right-clicks (an NPC or a block) that can open a server menu of their own. */
   private static volatile long lastInteractMs;
   private static volatile String lastInteractName = "?";
@@ -593,6 +597,7 @@ public final class BackgroundMenu {
   private static void sendNow(Minecraft mc, String command) {
     mc.player.connection.sendCommand(command);
     lastCommandSentMs = System.currentTimeMillis();
+    lastFetchSendMs = lastCommandSentMs;
   }
 
   /**
@@ -817,7 +822,7 @@ public final class BackgroundMenu {
   private static boolean orphanAnswerUnclaimed(String titleStr, long now) {
     // Only an answer to a send of ours can be this late; past that window the
     // open is someone else's menu and stays visible.
-    if (now - lastOwnSendMs > LATE_ANSWER_MS) {
+    if (now - lastFetchSendMs > LATE_ANSWER_MS) {
       return false;
     }
     if (looksUserFacing(titleStr) || afterInteraction(now) || userActive()) {
@@ -1134,7 +1139,7 @@ public final class BackgroundMenu {
         // One send per arm. No resend: an unanswered command deserves a later
         // trigger, not a second window that has to be told apart from the
         // first answer. The orphan claim keeps a late answer swallowed.
-        if (now - lastOwnSendMs > GIVE_UP_MS) {
+        if (now - lastFetchSendMs > GIVE_UP_MS) {
           com.openorigins.client.util.DebugLog.info(
               "[bgmenu] no answer to '{}' in {}ms, giving up", pendingCommand, GIVE_UP_MS);
           disarm();
