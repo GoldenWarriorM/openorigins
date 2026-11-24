@@ -38,9 +38,12 @@ public final class BackgroundMenu {
   /** A fetch is sent exactly once per arm. A retry produces a second answer,
    *  and that duplicate answer is what pops a server menu in the player's
    *  face; a lost answer only leaves the cache stale until the next trigger
-   *  (join, menu open, quest completion) a minute later. Kept short on
-   *  purpose: while it runs, everything the player queued waits behind it. */
-  private static final long GIVE_UP_MS = 4000L;
+   *  (join, menu open, quest completion) a minute later. While it runs,
+   *  everything the player queued waits behind it, so it stays bounded — but
+   *  it must outlast a slow answer: 2026-11-24 /navigator worlds was answered
+   *  after ~4s, the 4s give-up dropped the claim first and the navigator
+   *  window was shown as a manual menu. */
+  private static final long GIVE_UP_MS = 10000L;
   /** Right-clicks on entities (NPCs) that can open a server menu of their own. */
   private static volatile long lastEntityInteractMs;
   private static volatile String lastEntityInteractName = "?";
@@ -383,6 +386,23 @@ public final class BackgroundMenu {
       com.openorigins.client.util.DebugLog.info("[bgmenu] manual container activity, disarming '{}'",
           pendingCommand);
       disarm();
+    }
+  }
+
+  /**
+   * The user right-clicked a block. A container that click opens is the user's,
+   * and a fetch sent in the same tick races it: 2026-11-24 the join-time
+   * /navigator worlds went out as the player right-clicked a chest, the server
+   * answered the command into window 2 and the chest never opened, so the
+   * navigator took the click's place.
+   */
+  public static synchronized void noteBlockInteraction() {
+    lastEntityInteractMs = System.currentTimeMillis();
+    lastEntityInteractName = "block";
+    if (armed) {
+      com.openorigins.client.util.DebugLog.info(
+          "[bgmenu] block interact while armed '{}' (its response stays background)",
+          pendingCommand);
     }
   }
 

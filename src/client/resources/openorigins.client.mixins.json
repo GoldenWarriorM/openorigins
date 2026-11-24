@@ -11,6 +11,7 @@
     "CommandSuggestionsMixin",
     "ContainerLoreMixin",
     "ContainerSyncMixin",
+    "BlockInteractMixin",
     "EntityInteractMixin",
     "CutsceneFovMixin",
     "CutsceneMouseMixin",
