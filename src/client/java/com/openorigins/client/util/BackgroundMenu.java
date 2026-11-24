@@ -44,10 +44,10 @@ public final class BackgroundMenu {
    *  after ~4s, the 4s give-up dropped the claim first and the navigator
    *  window was shown as a manual menu. */
   private static final long GIVE_UP_MS = 10000L;
-  /** Right-clicks on entities (NPCs) that can open a server menu of their own. */
-  private static volatile long lastEntityInteractMs;
-  private static volatile String lastEntityInteractName = "?";
-  private static final long ENTITY_INTERACT_GUARD_MS = 2500L;
+  /** Right-clicks (an NPC or a block) that can open a server menu of their own. */
+  private static volatile long lastInteractMs;
+  private static volatile String lastInteractName = "?";
+  private static final long INTERACT_GUARD_MS = 2500L;
   private static String lastSwallowedTitle = "?";
   /**
    * Answer titles seen per command. NPC menus and fetch answers are both
@@ -258,6 +258,8 @@ public final class BackgroundMenu {
   }
 
   private static volatile String lastForeignCommand;
+  /** How long after one of our sends its answer may still be taken for ours. */
+  private static final long LATE_ANSWER_MS = 15000L;
 
   /**
    * User commands that never open a menu: an orphaned answer arriving after
@@ -390,43 +392,27 @@ public final class BackgroundMenu {
   }
 
   /**
-   * The user right-clicked a block. A container that click opens is the user's,
-   * and a fetch sent in the same tick races it: 2026-11-24 the join-time
-   * /navigator worlds went out as the player right-clicked a chest, the server
-   * answered the command into window 2 and the chest never opened, so the
-   * navigator took the click's place.
+   * The user right-clicked something — an NPC or a block. Both can open a
+   * server menu of their own, and a fetch sent in the same tick races it:
+   * 2026-11-24 the join-time /navigator worlds went out as the player
+   * right-clicked a chest, so the server answered the command into window 2
+   * and the chest itself never opened. Never swallow the first open inside
+   * the guard window either (2026-10-20: a pending /streaks fetch was armed in
+   * the same tick as the Badger NPC click, swallowed the task menu, closed its
+   * window id, and the real streaks answer then showed up in its place).
    */
-  public static synchronized void noteBlockInteraction() {
-    lastEntityInteractMs = System.currentTimeMillis();
-    lastEntityInteractName = "block";
+  public static synchronized void noteInteraction(String what) {
+    lastInteractMs = System.currentTimeMillis();
+    lastInteractName = what == null ? "?" : what;
     if (armed) {
       com.openorigins.client.util.DebugLog.info(
-          "[bgmenu] block interact while armed '{}' (its response stays background)",
-          pendingCommand);
+          "[bgmenu] interact {} while armed '{}' (its response stays background)",
+          lastInteractName, pendingCommand);
     }
   }
 
-  /**
-   * The user right-clicked an entity. NPC menus arrive as generic, glyph-titled
-   * containers — exactly like our fetch answers — so the interaction is the
-   * only reliable signal that the next open belongs to the user. Never swallow
-   * the first open inside the guard window: on 2026-10-20 a pending /streaks
-   * fetch was armed in the same tick as the Badger NPC click, swallowed the
-   * task menu, closed its window id, and then the real streaks answer showed
-   * up in its place.
-   */
-  public static synchronized void noteEntityInteraction(net.minecraft.world.entity.Entity entity) {
-    lastEntityInteractMs = System.currentTimeMillis();
-    lastEntityInteractName = entity == null ? "?" : String.valueOf(entity.getType());
-    if (armed) {
-      com.openorigins.client.util.DebugLog.info(
-          "[bgmenu] entity interact {} while armed '{}' (its response stays background)",
-          lastEntityInteractName, pendingCommand);
-    }
-  }
-
-  private static boolean afterEntityInteraction(long now) {
-    return now - lastEntityInteractMs < ENTITY_INTERACT_GUARD_MS;
+  private static boolean afterInteraction(long now) {
+    return now - lastInteractMs < INTERACT_GUARD_MS;
   }
 
   private static void rememberTitle(String command, String title) {
@@ -495,12 +481,12 @@ public final class BackgroundMenu {
       }
       return false;
     }
-    if (afterEntityInteraction(now)) {
+    if (afterInteraction(now)) {
       if (now - lastTryArmLogMs > 15000) {
         lastTryArmLogMs = now;
         com.openorigins.client.util.DebugLog.info(
-            "[bgmenu] tryArm '{}' refused: entity interaction with {} {}ms ago",
-            command, lastEntityInteractName, now - lastEntityInteractMs);
+            "[bgmenu] tryArm '{}' refused: interaction with {} {}ms ago",
+            command, lastInteractName, now - lastInteractMs);
       }
       return false;
     }
@@ -692,10 +678,9 @@ public final class BackgroundMenu {
     }
     if (!armed || menu != null) {
       // A late answer to a fetch the player's own container already displaced
-      // goes out first: the orphan adoption below drops the orphan when the
-      // answer's glyph title is still unknown, and then nothing is left to
-      // recognise it by (2026-11-17: /navigator worlds went out as the player
-      // opened a chest, and its window opened in their face).
+      // goes out first, before any orphan decision can forget what we sent
+      // (2026-11-17: /navigator worlds went out as the player opened a chest,
+      // and its window opened in their face).
       if (suppressLateAnswerOverUserWindow(packet, id, titleStr, now)) {
         return true;
       }
@@ -704,10 +689,10 @@ public final class BackgroundMenu {
           && System.currentTimeMillis() < orphanUntilMs
           && (!userActive() || lateOrphanOurs())) {
         try {
-          // Only adopt an open whose title we have already seen as this
-          // command's answer. A different glyph title here is the user's NPC
-          // menu (2026-10-26: adopting it made the fetch guard swallow it).
-          if (isGenericRows(packet.getType()) && titleKnownFor(orphanCommand, titleStr)) {
+          // Adopt an open whose title we have already seen as this command's
+          // answer — or a glyph-titled one nobody can claim (see below).
+          if (isGenericRows(packet.getType()) && (titleKnownFor(orphanCommand, titleStr)
+              || orphanAnswerUnclaimed(titleStr, now))) {
             adopted = true;
             armed = true;
             attempts = 1;
@@ -781,7 +766,7 @@ public final class BackgroundMenu {
       // server-side, and clicks into it would all be rejected).
       verdict = "screen-open";
       disarm();
-    } else if (afterEntityInteraction(now) && !knownAnswer) {
+    } else if (afterInteraction(now) && !knownAnswer) {
       // The user just clicked an NPC: this open is the NPC's menu, not our
       // fetch answer. Do not swallow it. A fetch answer that races the click
       // is recognised by its title and swallowed below instead.
@@ -805,7 +790,7 @@ public final class BackgroundMenu {
           windowId = packet.getContainerId();
           lastSwallowedTitle = titleStr;
           rememberTitle(pendingCommand, titleStr);
-          verdict = afterEntityInteraction(now) ? "swallowed-known-answer" : "swallowed";
+          verdict = afterInteraction(now) ? "swallowed-known-answer" : "swallowed";
           swallow = true;
           OutboxStats.ackExact("cmd /" + pendingCommand);
         }
@@ -818,6 +803,28 @@ public final class BackgroundMenu {
     com.openorigins.client.util.DebugLog.info(
         "[bgmenu] open window={} type={} title='{}' verdict={}", id, typeStr, titleStr, verdict);
     return swallow;
+  }
+
+  /**
+   * A late answer whose glyph title we have never seen as this command's
+   * answer. Taken for ours only while nothing of the player's is in front of
+   * them: no container screen, no right-click and no menu command of theirs
+   * recently, and no readable title (real containers have one).
+   * 2026-11-24: a fresh session, /navigator worlds answered after 4s — the
+   * give-up dropped the claim first, the title was unknown, and the navigator
+   * opened as a plain server menu.
+   */
+  private static boolean orphanAnswerUnclaimed(String titleStr, long now) {
+    // Only an answer to a send of ours can be this late; past that window the
+    // open is someone else's menu and stays visible.
+    if (now - lastOwnSendMs > LATE_ANSWER_MS) {
+      return false;
+    }
+    if (looksUserFacing(titleStr) || afterInteraction(now) || userActive()) {
+      return false;
+    }
+    Minecraft mc = Minecraft.getInstance();
+    return mc != null && mc.player != null && !openContainerScreenShown(mc);
   }
 
   /**
@@ -838,7 +845,7 @@ public final class BackgroundMenu {
       return false;
     }
     if (!isGenericRows(packet.getType()) || looksUserFacing(titleStr)
-        || afterEntityInteraction(now)) {
+        || afterInteraction(now)) {
       return false;
     }
     Minecraft mc = Minecraft.getInstance();
@@ -1142,9 +1149,9 @@ public final class BackgroundMenu {
         // opened): ours would land in the same burst and get rate-limited.
         return;
       }
-      if (afterEntityInteraction(now)) {
-        // The user is opening an NPC menu right now; a fetch sent here would
-        // race its container (and the wrong window would be swallowed).
+      if (afterInteraction(now)) {
+        // The user is opening an NPC or block menu right now; a fetch sent
+        // here would race its container (and the wrong window swallowed).
         return;
       }
       // Never fire a fetch command while a server window is open: the answer
