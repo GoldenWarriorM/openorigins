@@ -19,11 +19,36 @@ public final class BackgroundMenu {
 
   private static final Logger LOG = LoggerFactory.getLogger("openorigins");
 
-  private static boolean armed;
+  /**
+   * What the background menu is doing right now. One explicit state instead of
+   * inferring it from `armed && menu == null` plus six timers: on 2026-11-24
+   * the answer landed in the seam between "waiting" and "given up" and was
+   * shown as a plain server menu.
+   */
+  private enum Mode {
+    /** Nothing outstanding. */
+    IDLE,
+    /** A command is queued or sent, its window has not opened yet. */
+    WAITING,
+    /** Our server window is captured and fed, no screen is shown for it. */
+    CAPTURED,
+    /** We gave up waiting; a late answer may still be adopted. */
+    ORPHAN
+  }
+
+  private static Mode mode = Mode.IDLE;
+
+  /** A fetch is outstanding: its command is on its way or its window is held. */
+  private static boolean armed() {
+    return mode == Mode.WAITING || mode == Mode.CAPTURED;
+  }
+
   private static long deadline;
   private static long armedAtMs;
   private static AbstractContainerMenu menu;
   private static int windowId = -1;
+  /** Server window ids this session handed to us, with the command that asked. */
+  private static final WindowLedger ledger = new WindowLedger();
   private static int contentPackets;
   private static String pendingCommand;
   private static long lastOwnSendMs;
@@ -140,7 +165,7 @@ public final class BackgroundMenu {
       return false;
     }
     long now = System.currentTimeMillis();
-    if (!armed && canSendCommand() && now - lastFinishMs >= CLOSE_SETTLE_MS) {
+    if (!armed() && canSendCommand() && now - lastFinishMs >= CLOSE_SETTLE_MS) {
       sendNow(mc, command);
       OutboxStats.record("key /" + command);
       return true;
@@ -163,7 +188,7 @@ public final class BackgroundMenu {
       com.openorigins.client.util.DebugLog.info("[bgmenu] queued '{}' expired", command);
       return;
     }
-    if (armed || now - lastFinishMs < CLOSE_SETTLE_MS) {
+    if (armed() || now - lastFinishMs < CLOSE_SETTLE_MS) {
       return;
     }
     Minecraft mc = Minecraft.getInstance();
@@ -178,7 +203,7 @@ public final class BackgroundMenu {
 
   /** Command the background fetch is working on, or null when idle. */
   public static synchronized String inFlightCommand() {
-    return armed ? pendingCommand : null;
+    return armed() ? pendingCommand : null;
   }
 
   /** True while a command the player asked for is waiting its turn. */
@@ -203,7 +228,7 @@ public final class BackgroundMenu {
     if (mc == null || mc.player == null) {
       return false;
     }
-    if (!armed && canSendCommand()) {
+    if (!armed() && canSendCommand()) {
       mc.player.connection.sendCommand(command);
       OutboxStats.record("user /" + command);
       lastCommandSentMs = System.currentTimeMillis();
@@ -227,7 +252,7 @@ public final class BackgroundMenu {
       com.openorigins.client.util.DebugLog.info("[bgmenu] queued user '{}' expired", command);
       return;
     }
-    if (armed || now - lastFinishMs < CLOSE_SETTLE_MS) {
+    if (armed() || now - lastFinishMs < CLOSE_SETTLE_MS) {
       return;
     }
     Minecraft mc = Minecraft.getInstance();
@@ -322,7 +347,7 @@ public final class BackgroundMenu {
 
   public static synchronized void noteCommandError(long cooldownMs) {
     lastSuppressedErrorMs = System.currentTimeMillis();
-    if (armed) {
+    if (armed()) {
       com.openorigins.client.util.DebugLog.info("[bgmenu] command failed in this area, disarming '{}'",
           pendingCommand);
       disarm();
@@ -388,7 +413,7 @@ public final class BackgroundMenu {
 
   public static synchronized void noteManualContainer() {
     lastManualContainerMs = System.currentTimeMillis();
-    if (armed) {
+    if (armed()) {
       com.openorigins.client.util.DebugLog.info("[bgmenu] manual container activity, disarming '{}'",
           pendingCommand);
       disarm();
@@ -408,7 +433,7 @@ public final class BackgroundMenu {
   public static synchronized void noteInteraction(String what) {
     lastInteractMs = System.currentTimeMillis();
     lastInteractName = what == null ? "?" : what;
-    if (armed) {
+    if (armed()) {
       com.openorigins.client.util.DebugLog.info(
           "[bgmenu] interact {} while armed '{}' (its response stays background)",
           lastInteractName, pendingCommand);
@@ -449,7 +474,7 @@ public final class BackgroundMenu {
 
   /** True while the given menu is our captured background menu (not the user's). */
   public static synchronized boolean isBackground(AbstractContainerMenu m) {
-    return armed && m != null && m == menu;
+    return mode == Mode.CAPTURED && m != null && m == menu;
   }
 
   /** True when the user asked for a menu themselves: that answer must show. */
@@ -462,7 +487,7 @@ public final class BackgroundMenu {
 
   /** @return false if a fetch is already in flight. */
   public static synchronized boolean tryArm(String command) {
-    if (armed) {
+    if (armed()) {
       return false;
     }
     if (!com.openorigins.client.ConnectionUtil.isConnected()) {
@@ -502,7 +527,7 @@ public final class BackgroundMenu {
       }
       return false;
     }
-    armed = true;
+    mode = Mode.WAITING;
     armedAtMs = now;
     deadline = now + 30000;
     menu = null;
@@ -517,7 +542,7 @@ public final class BackgroundMenu {
   }
 
   public static synchronized boolean isArmed() {
-    return armed;
+    return armed();
   }
 
   public static long lastEmptyFinishMs() {
@@ -527,6 +552,7 @@ public final class BackgroundMenu {
   /** Public disarm for connection teardown. */
   public static synchronized void disarmNow() {
     disarm();
+    ledger.clear();
     queuedMenuCommand = null;
     queuedUntilMs = 0;
     queuedUserCommand = null;
@@ -606,7 +632,7 @@ public final class BackgroundMenu {
    */
   public static synchronized void noteRateLimited() {
     rateLimitedUntil = System.currentTimeMillis() + RATE_LIMIT_BACKOFF_MS;
-    if (armed) {
+    if (armed()) {
       disarm();
     }
     com.openorigins.client.util.DebugLog.info(
@@ -624,7 +650,8 @@ public final class BackgroundMenu {
       shownWindowId = -1;
       shownWindowClosedMs = System.currentTimeMillis();
     }
-    if (armed && menu != null && containerId == windowId) {
+    ledger.release(containerId);
+    if (mode == Mode.CAPTURED && containerId == windowId) {
       com.openorigins.client.util.DebugLog.info("[bgmenu] server closed window {}, dropping",
           containerId);
       disarm();
@@ -636,14 +663,20 @@ public final class BackgroundMenu {
   private static long orphanUntilMs;
 
   private static synchronized void disarm() {
-    if (armed && attempts > 0 && menu == null && pendingCommand != null) {
+    // Giving up with a command already sent leaves a claim on a late answer.
+    if (mode == Mode.WAITING && attempts > 0 && pendingCommand != null) {
       orphanCommand = pendingCommand;
       orphanUntilMs = System.currentTimeMillis() + 60000;
     } else {
       orphanCommand = null;
       orphanUntilMs = 0;
     }
-    armed = false;
+    if (menu != null && windowId >= 0) {
+      // Dropped without a close on purpose: the server either closed it or
+      // reused the id, so the window is no longer ours to touch.
+      ledger.release(windowId);
+    }
+    mode = orphanCommand != null ? Mode.ORPHAN : Mode.IDLE;
     menu = null;
     pendingTeleport = null;
   }
@@ -681,7 +714,7 @@ public final class BackgroundMenu {
         typeStr = "?";
       }
     }
-    if (!armed || menu != null) {
+    if (!armed() || menu != null) {
       // A late answer to a fetch the player's own container already displaced
       // goes out first, before any orphan decision can forget what we sent
       // (2026-11-17: /navigator worlds went out as the player opened a chest,
@@ -690,7 +723,7 @@ public final class BackgroundMenu {
         return true;
       }
       boolean adopted = false;
-      if (!armed && menu == null && orphanCommand != null
+      if (!armed() && menu == null && orphanCommand != null
           && System.currentTimeMillis() < orphanUntilMs
           && (!userActive() || lateOrphanOurs())) {
         try {
@@ -699,7 +732,7 @@ public final class BackgroundMenu {
           if (isGenericRows(packet.getType()) && (titleKnownFor(orphanCommand, titleStr)
               || orphanAnswerUnclaimed(titleStr, now))) {
             adopted = true;
-            armed = true;
+            mode = Mode.WAITING;
             attempts = 1;
             pendingCommand = orphanCommand;
             armedAtMs = System.currentTimeMillis();
@@ -711,14 +744,16 @@ public final class BackgroundMenu {
           } else {
             orphanCommand = null;
             orphanUntilMs = 0;
+            mode = Mode.IDLE;
           }
         } catch (Throwable t) {
           orphanCommand = null;
           orphanUntilMs = 0;
+          mode = Mode.IDLE;
         }
       }
       if (!adopted) {
-        if (armed && menu != null) {
+        if (armed() && menu != null) {
           // A second open while our window is still captured: the server has
           // replaced it. This is exactly what a wrong swallow looks like
           // (task menu swallowed, streaks answer shown in its place).
@@ -747,7 +782,7 @@ public final class BackgroundMenu {
     String verdict;
     boolean skipUserChecks;
     try {
-      skipUserChecks = knownAnswer || (armed && attempts > 0 && menu == null
+      skipUserChecks = knownAnswer || (armed() && attempts > 0 && menu == null
           && System.currentTimeMillis() - lastManualContainerMs < 15000
           && openContainerScreenShown(mc));
     } catch (Throwable t) {
@@ -793,6 +828,13 @@ public final class BackgroundMenu {
         } else {
           menu = created;
           windowId = packet.getContainerId();
+          mode = Mode.CAPTURED;
+          WindowLedger.Entry reused = ledger.claim(windowId, pendingCommand, now);
+          if (reused != null) {
+            com.openorigins.client.util.DebugLog.warn(
+                "[bgmenu] window {} claimed for '{}' again, it was '{}' {}ms ago", windowId,
+                pendingCommand, reused.command(), now - reused.claimedAtMs());
+          }
           lastSwallowedTitle = titleStr;
           rememberTitle(pendingCommand, titleStr);
           verdict = afterInteraction(now) ? "swallowed-known-answer" : "swallowed";
@@ -868,6 +910,8 @@ public final class BackgroundMenu {
     }
     orphanCommand = null;
     orphanUntilMs = 0;
+    mode = Mode.IDLE;
+    ledger.release(id);
     lastManualContainerMs = now;
     lastFinishMs = now;
     lastSwallowedTitle = titleStr;
@@ -919,8 +963,8 @@ public final class BackgroundMenu {
   public static synchronized void routeContent(int containerId, int stateId,
       java.util.List<net.minecraft.world.item.ItemStack> items,
       net.minecraft.world.item.ItemStack carried) {
-    if (!armed || menu == null || containerId != windowId) {
-      if (armed && menu != null && containerId != windowId) {
+    if (mode != Mode.CAPTURED || menu == null || containerId != windowId) {
+      if (ledger.owns(containerId)) {
         logMismatchThrottled(containerId);
       }
       return;
@@ -945,8 +989,8 @@ public final class BackgroundMenu {
   /** Routes a single slot packet to the background menu. */
   public static synchronized void routeSlot(int containerId, int slot, int stateId,
       net.minecraft.world.item.ItemStack item) {
-    if (!armed || menu == null || containerId != windowId) {
-      if (armed && menu != null && containerId != windowId) {
+    if (mode != Mode.CAPTURED || menu == null || containerId != windowId) {
+      if (ledger.owns(containerId)) {
         logMismatchThrottled(containerId);
       }
       return;
@@ -1035,7 +1079,7 @@ public final class BackgroundMenu {
 
   /** Runs after container content/slot packets; captures and maybe finishes. */
   public static synchronized void poll() {
-    if (!armed || menu == null) {
+    if (!armed() || menu == null) {
       return;
     }
     contentPackets++;
@@ -1126,7 +1170,7 @@ public final class BackgroundMenu {
     long now = System.currentTimeMillis();
     flushQueuedMenuCommand(now);
     flushQueuedUserCommand(now);
-    if (!armed) {
+    if (!armed()) {
       return;
     }
     if (now > deadline) {
@@ -1183,14 +1227,14 @@ public final class BackgroundMenu {
 
   /** Closes early so a manual menu open is never blocked. */
   public static synchronized void finishIfArmed() {
-    if (armed) {
+    if (armed()) {
       finish();
     }
   }
 
   private static synchronized void finish() {    AbstractContainerMenu m = menu;
     menu = null;
-    armed = false;
+    mode = Mode.IDLE;
     lastFinishMs = System.currentTimeMillis();
     pendingTeleport = null;
     if (com.openorigins.client.util.HomeInfoCache.layout().isEmpty()) {
@@ -1202,8 +1246,15 @@ public final class BackgroundMenu {
     }
     try {
       int id = m.containerId;
-      mc.player.connection.send(new ServerboundContainerClosePacket(id));
-      OutboxStats.record("close w" + id, 5000L);
+      if (ledger.release(id) == null) {
+        // Closing an id we never claimed is how a player's chest gets closed:
+        // leave it alone and say so once.
+        com.openorigins.client.util.DebugLog.warn(
+            "[bgmenu] not closing window {}: the ledger never had it", id);
+      } else {
+        mc.player.connection.send(new ServerboundContainerClosePacket(id));
+        OutboxStats.record("close w" + id, 5000L);
+      }
       try {
         m.removed(mc.player);
       } catch (Throwable ignored) {
