@@ -36,10 +36,6 @@ final class WindowLedger {
     return owned.remove(id);
   }
 
-  int size() {
-    return owned.size();
-  }
-
   void clear() {
     owned.clear();
   }

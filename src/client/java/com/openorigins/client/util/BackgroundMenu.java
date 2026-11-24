@@ -662,6 +662,13 @@ public final class BackgroundMenu {
   private static String orphanCommand;
   private static long orphanUntilMs;
 
+  /** Drops the claim on a late answer; the next open counts as foreign again. */
+  private static void forgetOrphan() {
+    orphanCommand = null;
+    orphanUntilMs = 0;
+    mode = Mode.IDLE;
+  }
+
   private static synchronized void disarm() {
     // Giving up with a command already sent leaves a claim on a late answer.
     if (mode == Mode.WAITING && attempts > 0 && pendingCommand != null) {
@@ -671,10 +678,12 @@ public final class BackgroundMenu {
       orphanCommand = null;
       orphanUntilMs = 0;
     }
-    if (menu != null && windowId >= 0) {
-      // Dropped without a close on purpose: the server either closed it or
-      // reused the id, so the window is no longer ours to touch.
-      ledger.release(windowId);
+    if (menu != null && windowId >= 0 && ledger.release(windowId) != null) {
+      // Still on record means nobody closed it: dropped on purpose (the server
+      // closed it or reused the id), so the window is not ours to touch, but
+      // it must never go missing from the ledger silently.
+      com.openorigins.client.util.DebugLog.warn(
+          "[bgmenu] dropping window {} without close ('{}')", windowId, pendingCommand);
     }
     mode = orphanCommand != null ? Mode.ORPHAN : Mode.IDLE;
     menu = null;
@@ -742,14 +751,10 @@ public final class BackgroundMenu {
             orphanCommand = null;
             orphanUntilMs = 0;
           } else {
-            orphanCommand = null;
-            orphanUntilMs = 0;
-            mode = Mode.IDLE;
+            forgetOrphan();
           }
         } catch (Throwable t) {
-          orphanCommand = null;
-          orphanUntilMs = 0;
-          mode = Mode.IDLE;
+          forgetOrphan();
         }
       }
       if (!adopted) {
@@ -908,9 +913,7 @@ public final class BackgroundMenu {
     } catch (Throwable t) {
       ownsScreen = false;
     }
-    orphanCommand = null;
-    orphanUntilMs = 0;
-    mode = Mode.IDLE;
+    forgetOrphan();
     ledger.release(id);
     lastManualContainerMs = now;
     lastFinishMs = now;
@@ -1246,15 +1249,15 @@ public final class BackgroundMenu {
     }
     try {
       int id = m.containerId;
+      // The handle is the window we captured, so the close is ours to send by
+      // construction; refusing it would leave the server window open and hold
+      // up every later fetch. The ledger only reports when the id went missing.
       if (ledger.release(id) == null) {
-        // Closing an id we never claimed is how a player's chest gets closed:
-        // leave it alone and say so once.
         com.openorigins.client.util.DebugLog.warn(
-            "[bgmenu] not closing window {}: the ledger never had it", id);
-      } else {
-        mc.player.connection.send(new ServerboundContainerClosePacket(id));
-        OutboxStats.record("close w" + id, 5000L);
+            "[bgmenu] window {} left the ledger before its close", id);
       }
+      mc.player.connection.send(new ServerboundContainerClosePacket(id));
+      OutboxStats.record("close w" + id, 5000L);
       try {
         m.removed(mc.player);
       } catch (Throwable ignored) {

@@ -35,7 +35,7 @@ class WindowLedgerTest {
     // old window is gone and its close must never be sent.
     assertEquals("homes", ledger.claim(1, "streaks", 20L).command());
     assertEquals("streaks", ledger.entry(1).command());
-    assertEquals(1, ledger.size());
+    assertTrue(ledger.owns(1));
   }
 
   @Test
@@ -54,7 +54,6 @@ class WindowLedgerTest {
     ledger.claim(1, "homes", 1L);
     ledger.claim(2, "streaks", 2L);
     ledger.clear();
-    assertEquals(0, ledger.size());
     assertFalse(ledger.owns(1));
     assertFalse(ledger.owns(2));
   }
