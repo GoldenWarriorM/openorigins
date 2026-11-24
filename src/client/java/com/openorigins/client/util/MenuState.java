@@ -61,7 +61,6 @@ final class MenuState {
   private int attempts;
   private long armedAtMs;
   private long deadline;
-  private long lastFinishMs;
   private long lastFetchSendMs;
   private long lastManualContainerMs;
   private long lastInteractMs;
@@ -102,18 +101,6 @@ final class MenuState {
     return attempts;
   }
 
-  synchronized long lastInteractMs() {
-    return lastInteractMs;
-  }
-
-  synchronized String lastInteractName() {
-    return lastInteractName;
-  }
-
-  synchronized long lastManualContainerMs() {
-    return lastManualContainerMs;
-  }
-
   synchronized boolean ownsWindow(int id) {
     return ledger.owns(id);
   }
@@ -121,10 +108,6 @@ final class MenuState {
   /** Window ids we still hold, for tests and diagnostics. */
   synchronized Set<Integer> ownedWindows() {
     return ledger.ids();
-  }
-
-  synchronized long lastFinishMs() {
-    return lastFinishMs;
   }
 
   /**
@@ -217,7 +200,6 @@ final class MenuState {
     mode = Mode.IDLE;
     orphanCommand = null;
     orphanUntilMs = 0;
-    lastFinishMs = now;
     if (id >= 0) {
       ledger.release(id);
     }
@@ -280,11 +262,6 @@ final class MenuState {
 
   synchronized long lastForeignCmdMs() {
     return lastForeignCmdMs;
-  }
-
-  /** The player right-clicked something within the guard window. */
-  synchronized boolean interactWithin(long windowMs, long now) {
-    return now - lastInteractMs < windowMs;
   }
 
   /**
@@ -433,7 +410,6 @@ final class MenuState {
     }
     forgetOrphan();
     lastManualContainerMs = now;
-    lastFinishMs = now;
     ledger.release(facts.id());
     return true;
   }
