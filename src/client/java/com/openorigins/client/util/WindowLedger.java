@@ -31,6 +31,10 @@ final class WindowLedger {
     return owned.get(id);
   }
 
+  java.util.Set<Integer> ids() {
+    return java.util.Set.copyOf(owned.keySet());
+  }
+
   /** Gives the id up; null means it was never ours. */
   Entry release(int id) {
     return owned.remove(id);
