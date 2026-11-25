@@ -51,6 +51,7 @@ final class MenuState {
   static final long GIVE_UP_MS = 10000L;
   static final long LATE_ANSWER_MS = 15000L;
   static final long INTERACT_GUARD_MS = 2500L;
+  static final long ANSWER_RACE_MS = 1000L;
   static final long MANUAL_COOLDOWN_MS = 15000L;
   static final long DEADLINE_MS = 30000L;
   static final long ORPHAN_MS = 60000L;
@@ -359,6 +360,9 @@ final class MenuState {
     if (afterInteraction(now) && !knownAnswer) {
       // The user just clicked an NPC or a block: this open is their menu, not
       // our answer. An answer that races the click is recognised by its title.
+      if (racedOurAnswer(facts)) {
+        return new OpenDecision(Verdict.SWALLOW, "answer-before-click", false);
+      }
       return new OpenDecision(Verdict.SHOW, "interaction", false);
     }
     if (!facts.genericRows()) {
@@ -396,6 +400,26 @@ final class MenuState {
     }
     return !facts.readableTitle() && !facts.userContainerOnScreen()
         && facts.playerPresent() && !afterInteraction(now) && !userActive(now);
+  }
+
+  /**
+   * 2026-11-25: the join-time /navigator worlds went out one tick before the
+   * player right-clicked a chest, and the server, answering in packet order,
+   * opened its answer first. Shown as "the click's menu", that answer flashed
+   * for a second until the chest replaced it. Our command was already on its
+   * way when the click happened, so a glyph-titled generic window right after
+   * that send is our answer; the clicked container is either readable ("Large
+   * Chest") or opens after it.
+   */
+  private boolean racedOurAnswer(OpenFacts facts) {
+    if (attempts == 0 || lastFetchSendMs > lastInteractMs) {
+      return false;
+    }
+    if (lastInteractMs - lastFetchSendMs > ANSWER_RACE_MS) {
+      return false;
+    }
+    return facts.genericRows() && !facts.readableTitle()
+        && !facts.userContainerOnScreen() && facts.playerPresent();
   }
 
   private boolean suppressLateAnswerOverUserWindow(OpenFacts facts, long now) {

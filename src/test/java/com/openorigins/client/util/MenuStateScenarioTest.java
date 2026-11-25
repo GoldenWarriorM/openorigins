@@ -34,21 +34,25 @@ class MenuStateScenarioTest {
 
   /**
    * 2026-10-20: a /streaks fetch was armed in the same tick as the Badger NPC
-   * click. The task menu must be shown, not swallowed and closed; the real
-   * answer, arriving later, is still ours and stays invisible.
+   * click, before it went out. The task menu must be shown, not swallowed and
+   * closed; the real answer, sent after the click, is still ours and stays
+   * invisible.
    */
   @Test
-  void npcClickInTheSameTickKeepsItsOwnMenu() {
-    MenuState state = fetchSent("streaks");
+  void npcClickBeforeOurFetchGoesOutKeepsItsMenu() {
+    MenuState state = new MenuState();
+    state.arm("streaks", T0);
     state.noteInteraction("badger", T0 + 50);
 
     MenuState.OpenDecision npc = state.onOpen(glyph(1, BADGER), T0 + 100);
     assertEquals(MenuState.Verdict.SHOW, npc.verdict());
-    assertEquals("interaction", npc.reason());
+    assertEquals("no-attempts", npc.reason());
     assertFalse(npc.disarm(), "our fetch keeps its claim: the answer may still come");
     assertTrue(state.ownedWindows().isEmpty(), "nothing of the player's was claimed");
 
-    MenuState.OpenDecision answer = state.onOpen(glyph(2, GLYPH), T0 + 3000);
+    state.markAttempt();
+    state.noteSent(T0 + 3000);
+    MenuState.OpenDecision answer = state.onOpen(glyph(2, GLYPH), T0 + 3600);
     assertEquals(MenuState.Verdict.SWALLOW, answer.verdict());
     assertNull(state.commitCapture(2, GLYPH, T0 + 3000), "fresh id, nobody held it");
     assertEquals(Set.of(2), state.ownedWindows());
@@ -56,6 +60,41 @@ class MenuStateScenarioTest {
     assertEquals(2, state.finish(T0 + 3400));
     assertTrue(state.ownedWindows().isEmpty(), "the closed window left the ledger");
     assertEquals(MenuState.Mode.IDLE, state.mode());
+  }
+
+  /**
+   * 2026-11-25: the join-time /navigator worlds went out one tick before the
+   * player right-clicked a chest. The server answered in order, so its worlds
+   * window opened first and, shown as the click's menu, flashed for a second
+   * until the chest replaced it. It is our answer: swallow it and let the
+   * chest open by itself.
+   */
+  @Test
+  void answerOvertakingThePlayersChestIsSwallowed() {
+    MenuState state = fetchSent("navigator worlds");
+    state.noteInteraction("block", T0 + 50);
+
+    MenuState.OpenDecision answer = state.onOpen(glyph(2, GLYPH), T0 + 120);
+    assertEquals(MenuState.Verdict.SWALLOW, answer.verdict());
+    assertEquals("answer-before-click", answer.reason());
+    state.commitCapture(2, GLYPH, T0 + 120);
+
+    MenuState.OpenFacts chest =
+        new MenuState.OpenFacts(3, "Large Chest", true, true, false, true);
+    MenuState.OpenDecision shown = state.onOpen(chest, T0 + 900);
+    assertEquals(MenuState.Verdict.SHOW_REPLACING_OURS, shown.verdict());
+    assertTrue(shown.disarm(), "the chest takes the window over");
+  }
+
+  /** A click long after our send is the player's: its menu stays visible. */
+  @Test
+  void clickLongAfterOurSendKeepsItsMenu() {
+    MenuState state = fetchSent("navigator worlds");
+    state.noteInteraction("block", T0 + 3000);
+
+    MenuState.OpenDecision npc = state.onOpen(glyph(2, BADGER), T0 + 3100);
+    assertEquals(MenuState.Verdict.SHOW, npc.verdict());
+    assertEquals("interaction", npc.reason());
   }
 
   /**
