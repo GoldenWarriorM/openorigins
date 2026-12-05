@@ -44,7 +44,7 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
       new Entry("menu.openorigins.teleport.auction", "ah", 180.0,
           "textures/custom_ui/dialogue/auctioneer.png", 0, 0xFFC61A),
       new Entry("menu.openorigins.teleport.realm_menu", "realm", 240.0,
-          "textures/custom_ui/realms_plains.png", 0, 0x5FB2FF,
+          "textures/custom_ui/realms_taiga.png", 0, 0x5FB2FF,
           new int[] {18, 0, 46, 46}),
       new Entry("menu.openorigins.teleport.badges", "badges", 300.0,
           "textures/custom/ui/badge_icons/challenges/badges_3.png", 0, 0xE0A63C,
