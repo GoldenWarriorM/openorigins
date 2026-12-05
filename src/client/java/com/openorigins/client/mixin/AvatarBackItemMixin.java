@@ -55,25 +55,39 @@ public abstract class AvatarBackItemMixin {
       holder.openorigins$setBackItem(null);
       return;
     }
-    // A spawn egg on an NPC means the server handed us a stand-in: the real
-    // cosmetic is normally inside custom data. Dump what arrived, once per type.
-    if (!(avatar instanceof net.minecraft.world.entity.player.Player)
-        && stack.getItem() instanceof net.minecraft.world.item.SpawnEggItem
-        && openorigins$loggedNpcs.add(avatar.getType().toString())) {
-      net.minecraft.world.item.component.CustomData data =
-          stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
-      com.openorigins.client.util.DebugLog.info(
-          "[OpenOrigins] npc backitem stand-in {} card={} data={} name={}",
-          net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()),
-          avatar.getType().toShortString(),
-          data == null ? "[]" : data.copyTag().keySet(), stack.getHoverName().getString());
-    }
     ItemStackRenderState itemState = new ItemStackRenderState();
     Minecraft.getInstance().getItemModelResolver()
-        .updateForLiving(itemState, stack, ItemDisplayContext.HEAD, avatar);
+        .updateForLiving(itemState, openorigins$asCosmetic(stack), ItemDisplayContext.HEAD, avatar);
     holder.openorigins$setBackItem(itemState);
   }
 
-  private static final java.util.Set<String> openorigins$loggedNpcs =
-      java.util.concurrent.ConcurrentHashMap.newKeySet();
+  /**
+   * The server sends a stand-in (spawn egg) with no components at all; the pack
+   * picks the cosmetic model off the {@code PublicBukkitValues.Cosmetic} marker,
+   * so the stack has to be stamped before it reaches the item model resolver.
+   * Tooltip-only components are hidden as well, as the client must not show them.
+   */
+  private static ItemStack openorigins$asCosmetic(ItemStack stack) {
+    ItemStack render = stack.copy();
+    net.minecraft.nbt.CompoundTag tag = render
+        .getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+            net.minecraft.world.item.component.CustomData.EMPTY)
+        .copyTag();
+    net.minecraft.nbt.CompoundTag values = tag.getCompoundOrEmpty("PublicBukkitValues").copy();
+    values.putBoolean("Cosmetic", true);
+    tag.put("PublicBukkitValues", values);
+    render.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+        net.minecraft.world.item.component.CustomData.of(tag));
+
+    net.minecraft.world.item.component.TooltipDisplay display = render.getOrDefault(
+        net.minecraft.core.component.DataComponents.TOOLTIP_DISPLAY,
+        net.minecraft.world.item.component.TooltipDisplay.DEFAULT)
+        .withHidden(net.minecraft.core.component.DataComponents.ENCHANTMENTS, true)
+        .withHidden(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS, true)
+        .withHidden(net.minecraft.core.component.DataComponents.UNBREAKABLE, true)
+        .withHidden(net.minecraft.core.component.DataComponents.DYED_COLOR, true)
+        .withHidden(net.minecraft.core.component.DataComponents.FIREWORK_EXPLOSION, true);
+    render.set(net.minecraft.core.component.DataComponents.TOOLTIP_DISPLAY, display);
+    return render;
+  }
 }
