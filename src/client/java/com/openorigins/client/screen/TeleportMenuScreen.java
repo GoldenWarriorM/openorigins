@@ -29,9 +29,14 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
   /** {@code tile} picks one tile out of a pack sprite sheet ({x, y, w, h}), or
    *  null for the whole texture. */
   private record Entry(String labelKey, String command, double angleDeg, String packPath, int yOff,
-      int rgb, int[] tile) {
+      int rgb, int[] tile, String overlayPath) {
     Entry(String labelKey, String command, double angleDeg, String packPath, int yOff, int rgb) {
-      this(labelKey, command, angleDeg, packPath, yOff, rgb, null);
+      this(labelKey, command, angleDeg, packPath, yOff, rgb, null, null);
+    }
+
+    Entry(String labelKey, String command, double angleDeg, String packPath, int yOff, int rgb,
+        int[] tile) {
+      this(labelKey, command, angleDeg, packPath, yOff, rgb, tile, null);
     }
   }
 
@@ -44,8 +49,8 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
       new Entry("menu.openorigins.teleport.auction", "ah", 180.0,
           "textures/custom_ui/dialogue/auctioneer.png", 0, 0xFFC61A),
       new Entry("menu.openorigins.teleport.realm_menu", "realm", 240.0,
-          "textures/custom_ui/realms_taiga.png", 0, 0x5FB2FF,
-          new int[] {18, 0, 46, 46}),
+          "textures/custom_ui/transport_menu/button_homes.png", 16, 0x5FB2FF, null,
+          "textures/custom_ui/transport_realms_menu/button_settings.png"),
       new Entry("menu.openorigins.teleport.badges", "badges", 300.0,
           "textures/custom/ui/badge_icons/challenges/badges_3.png", 0, 0xE0A63C,
           new int[] {0, 0, 16, 16}),
@@ -298,8 +303,11 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
           : ServerPackIcons.get(entry.packPath, tile[0], tile[1], tile[2], tile[3]);
       if (icon.isPresent()) {
         ServerPackIcons.LoadedIcon li = icon.get();
+        ServerPackIcons.LoadedIcon overlay = entry.overlayPath == null ? null
+            : ServerPackIcons.get(entry.overlayPath).orElse(null);
         this.addRenderableWidget(new PackIconButton(x, y, ICON_SIZE,
-            Component.translatable(entry.labelKey), li.textureId(), li.width(), li.height(), () -> {
+            Component.translatable(entry.labelKey), li.textureId(), li.width(), li.height(),
+            overlay, () -> {
               this.activate(entry.command, "icon");
             }, (mx, my) -> this.entryAt(mx, my) == entry && this.sectorClicksEnabled()));
       } else {
@@ -1092,6 +1100,9 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     private final Identifier textureId;
     private final int texW;
     private final int texH;
+    /** Optional corner badge drawn over the icon, e.g. a gear on the realm art. */
+    @org.jetbrains.annotations.Nullable
+    private final ServerPackIcons.LoadedIcon overlay;
     private final Runnable action;
     /** True while the cursor is anywhere in this button's sector, not just on
      *  the icon: the frame marks the whole activation area, the tooltip does
@@ -1099,12 +1110,13 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     private final java.util.function.BiPredicate<Double, Double> sectorHover;
 
     PackIconButton(int x, int y, int size, Component message, Identifier textureId,
-        int texW, int texH, Runnable action,
+        int texW, int texH, ServerPackIcons.LoadedIcon overlay, Runnable action,
         java.util.function.BiPredicate<Double, Double> sectorHover) {
       super(x, y, size, size, message);
       this.textureId = textureId;
       this.texW = texW;
       this.texH = texH;
+      this.overlay = overlay;
       this.action = action;
       this.sectorHover = sectorHover;
       this.setTooltip(Tooltip.create(message));
@@ -1133,6 +1145,17 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
       int dx = this.getX() + (this.getWidth() - dw) / 2;
       int dy = this.getY() + (this.getHeight() - dh) / 2;
       com.openorigins.client.util.VersionCompat.blitFull(graphics, this.textureId, dx, dy, 0.0F, 0.0F, dw, dh, this.texW, this.texH, this.texW, this.texH);
+      if (this.overlay != null) {
+        // Bottom-right corner, with a dark plate so it reads on any backdrop.
+        int badge = Math.max(12, Math.round(this.getWidth() * 0.38F));
+        int bx = this.getX() + this.getWidth() - badge + 2;
+        int by = this.getY() + this.getHeight() - badge + 2;
+        graphics.fill(bx - 1, by - 1, bx + badge + 1, by + badge + 1, 0xC0101010);
+        com.openorigins.client.util.VersionCompat.blitFull(graphics,
+            this.overlay.textureId(), bx, by, 0.0F, 0.0F, badge, badge,
+            this.overlay.width(), this.overlay.height(), this.overlay.width(),
+            this.overlay.height());
+      }
       boolean inSector = this.sectorHover != null
           && this.sectorHover.test((double) mouseX, (double) mouseY);
       if (this.isHoveredOrFocused() || inSector) {
