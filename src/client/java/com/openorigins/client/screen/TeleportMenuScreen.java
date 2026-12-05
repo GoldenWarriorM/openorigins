@@ -34,9 +34,15 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
   private static final Entry[] ENTRIES = {
       new Entry("menu.openorigins.teleport.auction", "ah", 180.0,
           "textures/custom_ui/dialogue/auctioneer.png", 0, 0xFFC61A),
-      new Entry("menu.openorigins.teleport.realm", "realm tp", 115.0,
+      new Entry("menu.openorigins.teleport.realm_menu", "realm", 145.0,
+          "textures/custom_ui/transport_menu/button_realms.png", 0, 0x5FB2FF),
+      new Entry("menu.openorigins.teleport.badges", "badges", 110.0,
+          "textures/custom_ui/dialogue/badge_start_exploration.png", 0, 0xE0A63C),
+      new Entry("menu.openorigins.teleport.wardrobe", "wardrobe", 75.0,
+          "textures/custom/decorations/hanger_shirt.png", 0, 0x5AD3C4),
+      new Entry("menu.openorigins.teleport.realm", "realm tp", 40.0,
           "textures/custom_ui/transport_menu/button_homes.png", 16, 0xA972FF),
-      new Entry("menu.openorigins.teleport.spawn", "spawn", 65.0,
+      new Entry("menu.openorigins.teleport.spawn", "spawn", 5.0,
           "textures/custom_ui/transport_menu/button_origin_isles.png", 16, 0xFF4A3F),
   };
   private static final int ICON_SIZE = 56;
