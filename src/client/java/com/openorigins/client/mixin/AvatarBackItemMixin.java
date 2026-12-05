@@ -55,13 +55,18 @@ public abstract class AvatarBackItemMixin {
       holder.openorigins$setBackItem(null);
       return;
     }
+    // A spawn egg on an NPC means the server handed us a stand-in: the real
+    // cosmetic is normally inside custom data. Dump what arrived, once per type.
     if (!(avatar instanceof net.minecraft.world.entity.player.Player)
-        && OpenOriginsConfig.getInstance().isEnabled(OriginFeature.DEBUG_LOGGING)
-        && openorigins$loggedNpcs.add(avatar.getId())) {
-      com.openorigins.client.util.DebugLog.info("[OpenOrigins] npc backitem {}#{} item={} name={}",
-          avatar.getType().toShortString(), avatar.getId(),
+        && stack.getItem() instanceof net.minecraft.world.item.SpawnEggItem
+        && openorigins$loggedNpcs.add(avatar.getType().toString())) {
+      net.minecraft.world.item.component.CustomData data =
+          stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+      com.openorigins.client.util.DebugLog.info(
+          "[OpenOrigins] npc backitem stand-in {} card={} data={} name={}",
           net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()),
-          stack.getHoverName().getString());
+          avatar.getType().toShortString(),
+          data == null ? "[]" : data.copyTag().keySet(), stack.getHoverName().getString());
     }
     ItemStackRenderState itemState = new ItemStackRenderState();
     Minecraft.getInstance().getItemModelResolver()
@@ -69,6 +74,6 @@ public abstract class AvatarBackItemMixin {
     holder.openorigins$setBackItem(itemState);
   }
 
-  private static final java.util.Set<Integer> openorigins$loggedNpcs =
+  private static final java.util.Set<String> openorigins$loggedNpcs =
       java.util.concurrent.ConcurrentHashMap.newKeySet();
 }

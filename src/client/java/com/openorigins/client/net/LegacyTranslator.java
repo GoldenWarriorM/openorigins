@@ -1,6 +1,7 @@
 package com.openorigins.client.net;
 
 import com.google.gson.JsonObject;
+import com.mojang.serialization.DataResult;
 import com.google.gson.JsonParser;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -141,14 +142,62 @@ public final class LegacyTranslator {
     if (id.isEmpty()) {
       return outer;
     }
+    CompoundTag components = polymer.getCompoundOrEmpty("components");
     CompoundTag stackTag = new CompoundTag();
     stackTag.putString("id", id);
     stackTag.putInt("count", 1);
-    stackTag.put("components", polymer.getCompoundOrEmpty("components"));
-    return ItemStack.CODEC
-        .parse(RegistryOps.create(NbtOps.INSTANCE, registries), stackTag)
-        .result()
-        .orElse(outer);
+    stackTag.put("components", components);
+    var parsed = ItemStack.CODEC.parse(RegistryOps.create(NbtOps.INSTANCE, registries), stackTag);
+    if (parsed.result().isPresent()) {
+      return parsed.result().get();
+    }
+    // One component the client does not know makes the whole stack unparseable;
+    // the stand-in would then be shown instead of the cosmetic, so fall back to
+    // reading the components one by one and skipping only the unknown ones.
+    ItemStack lenient = lenientStack(id, components, registries);
+    if (lenient == null) {
+      com.openorigins.client.util.DebugLog.warn(
+          "[OpenOrigins] polymer stack {} could not be decoded ({}), keeping the stand-in {}: {}",
+          id, parsed.error().map(DataResult.Error::message).orElse("?"),
+          BuiltInRegistries.ITEM.getKey(outer.getItem()), components);
+      return outer;
+    }
+    com.openorigins.client.util.DebugLog.warn(
+        "[OpenOrigins] polymer stack {} needed a lenient decode ({}); kept components {}",
+        id, parsed.error().map(DataResult.Error::message).orElse("?"),
+        lenient.getComponents().keySet().stream()
+            .map(c -> BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(c).toString()).toList());
+    return lenient;
+  }
+
+  private static ItemStack lenientStack(String id, CompoundTag components, RegistryAccess registries) {
+    Identifier name = Identifier.tryParse(id);
+    if (name == null || !BuiltInRegistries.ITEM.containsKey(name)) {
+      return null;
+    }
+    ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.getValue(name));
+    RegistryOps<net.minecraft.nbt.Tag> ops = RegistryOps.create(NbtOps.INSTANCE, registries);
+    for (String key : components.keySet()) {
+      Identifier componentId = Identifier.tryParse(key);
+      if (componentId == null || !BuiltInRegistries.DATA_COMPONENT_TYPE.containsKey(componentId)) {
+        continue;
+      }
+      applyComponent(stack, BuiltInRegistries.DATA_COMPONENT_TYPE.getValue(componentId),
+          components.get(key), ops);
+    }
+    return stack;
+  }
+
+  @SuppressWarnings({"unchecked", "rawtypes"})
+  private static void applyComponent(ItemStack stack, DataComponentType<?> type,
+      net.minecraft.nbt.Tag value, RegistryOps<net.minecraft.nbt.Tag> ops) {
+    try {
+      Object decoded = ((DataComponentType) type).codec().parse(ops, value).result().orElse(null);
+      if (decoded != null) {
+        ((ItemStack) stack).set((DataComponentType) type, decoded);
+      }
+    } catch (RuntimeException ignored) {
+    }
   }
 
   static DataComponentType<?> componentType(int id) {
