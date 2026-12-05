@@ -22,7 +22,7 @@ import net.minecraft.resources.Identifier;
 /**
  * Radial teleport menu with icons loaded at runtime from the server resource pack,
  * plus a homes panel docked to the right edge (5, 6, 12, 15, 18 or 21 slots,
- * scrolling horizontally when the columns do not fit the window).
+ * paged by whole columns when they do not fit the window).
  * The radial part renders instantly; the homes section fills in async.
  */
 public class TeleportMenuScreen extends Screen implements HomePanelHost {
@@ -112,9 +112,9 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
   /** Cell size and row pitch after the shrink-to-fit pass. */
   private int homeCell = HOME_ICON;
   private int panelCellH = HOME_ICON + HOME_LABEL_H + HOME_GAP;
-  /** First visible column, and how far it can scroll. */
-  private int scrollCol;
-  private int scrollMax;
+  /** Current page (a page is a window of whole columns) and how many there are. */
+  private int page;
+  private int pages = 1;
   private boolean draggingScrollbar;
   /** Home cells with their column, so scrolling only moves their x. */
   private final java.util.List<PlacedCell> homeCells = new java.util.ArrayList<>();
@@ -294,8 +294,8 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
   private void buildHomePanel() {
     this.panelCount = 0;
     this.panelViewW = 0;
-    this.scrollCol = 0;
-    this.scrollMax = 0;
+    this.page = 0;
+    this.pages = 1;
     this.homeCells.clear();
     java.util.List<HomeInfoCache.Cell> cells;
     if (this.homes == null) {
@@ -366,7 +366,8 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     int top = Math.min((this.height - visualH) / 2, this.height - panelH - 8);
     this.panelY = Math.max(18, top);
     this.panelCount = slots;
-    this.scrollMax = Math.max(0, this.panelCols - this.visibleCols);
+    this.pages = Math.max(1,
+        (this.panelCols + this.visibleCols - 1) / this.visibleCols);
     com.openorigins.client.util.DebugLog.info("[homes] teleport cells: {}",
         cells.stream().map(c -> c.plus() ? "+" : c.label() + "->" + c.command())
             .collect(java.util.stream.Collectors.joining(", ")));
@@ -395,20 +396,20 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     this.layoutHomeCells();
   }
 
-  /** Places the cells for the current scroll; off-window columns are hidden. */
+  /** Places the cells for the current page; off-page columns are hidden. */
   private void layoutHomeCells() {
     int cellW = this.homeCell + HOME_GAP;
     for (PlacedCell p : this.homeCells) {
-      int offset = p.col() - this.scrollCol;
+      int offset = p.col() - this.page * this.visibleCols;
       p.widget().setX(this.panelX + offset * cellW);
       p.widget().visible = offset >= 0 && offset < this.visibleCols;
     }
   }
 
-  private void setScrollCol(int col) {
-    int clamped = Math.max(0, Math.min(this.scrollMax, col));
-    if (clamped != this.scrollCol) {
-      this.scrollCol = clamped;
+  private void setPage(int value) {
+    int clamped = Math.max(0, Math.min(this.pages - 1, value));
+    if (clamped != this.page) {
+      this.page = clamped;
       this.layoutHomeCells();
     }
   }
@@ -418,26 +419,25 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     return this.panelY + this.panelRows * this.panelCellH - HOME_GAP + 6;
   }
 
-  /** Thumb width: the share of the grid the window shows. */
+  /** Thumb width: one page of the track. */
   private int thumbWidth() {
-    return Math.max(16, (int) Math.round(
-        this.panelViewW * (this.visibleCols / (double) Math.max(1, this.panelCols))));
+    return Math.max(12, this.panelViewW / Math.max(1, this.pages));
   }
 
   private void drawHomeScrollbar(GuiGraphicsExtractor g) {
-    if (this.scrollMax <= 0 || this.panelViewW <= 0) {
+    if (this.pages <= 1 || this.panelViewW <= 0) {
       return;
     }
     int y = this.scrollbarY();
     g.fill(this.panelX, y, this.panelX + this.panelViewW, y + SCROLLBAR_H, 0xFF1E1E1E);
     int tw = this.thumbWidth();
     int travel = Math.max(1, this.panelViewW - tw);
-    int tx = this.panelX + Math.round(travel * (this.scrollCol / (float) this.scrollMax));
+    int tx = this.panelX + Math.round(travel * (this.page / (float) (this.pages - 1)));
     g.fill(tx, y, tx + tw, y + SCROLLBAR_H, 0xFFC8C8C8);
   }
 
   private boolean overScrollbar(double mx, double my) {
-    if (this.scrollMax <= 0 || this.panelViewW <= 0) {
+    if (this.pages <= 1 || this.panelViewW <= 0) {
       return false;
     }
     int y = this.scrollbarY();
@@ -445,13 +445,16 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
         && my >= y - 2 && my <= y + SCROLLBAR_H + 2;
   }
 
-  /** Drags the grid so the thumb follows the cursor. */
+  /** Swipes the thumb page by page: the cursor picks the page it points at. */
   private void scrollToThumb(double mx) {
+    if (this.pages <= 1) {
+      return;
+    }
     int tw = this.thumbWidth();
     int travel = Math.max(1, this.panelViewW - tw);
     double rel = (mx - this.panelX - tw / 2.0) / travel;
     rel = Math.max(0.0, Math.min(1.0, rel));
-    this.setScrollCol((int) Math.round(rel * this.scrollMax));
+    this.setPage((int) Math.round(rel * (this.pages - 1)));
   }
 
   /** True while the cursor is over the homes panel window. */
@@ -711,10 +714,10 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
   /** Wheel over the panel scrolls its columns; elsewhere the wheel is free. */
   @Override
   public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-    if (this.scrollMax > 0 && this.overHomePanel(mouseX, mouseY)) {
+    if (this.pages > 1 && this.overHomePanel(mouseX, mouseY)) {
       double delta = scrollX != 0 ? scrollX : scrollY;
       if (delta != 0) {
-        this.setScrollCol(this.scrollCol - (int) Math.signum(delta));
+        this.setPage(this.page - (int) Math.signum(delta));
         return true;
       }
     }
