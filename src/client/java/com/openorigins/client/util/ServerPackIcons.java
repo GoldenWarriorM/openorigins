@@ -32,7 +32,21 @@ public final class ServerPackIcons {
    * @return trimmed icon, or empty if the pack does not provide it.
    */
   public static Optional<LoadedIcon> get(String packPath) {
-    LoadedIcon cached = CACHE.get(packPath);
+    return get(packPath, 0, 0, 0, 0);
+  }
+
+  /**
+   * Same, but from one tile of a sprite sheet: many pack icons are atlases
+   * (a badge sheet holds four 16x16 states), and a whole atlas is useless as
+   * a button. Zero size means "the whole image".
+   */
+  public static Optional<LoadedIcon> get(String packPath, int cropX, int cropY, int cropW,
+      int cropH) {
+    boolean cropped = cropW > 0 && cropH > 0;
+    String key = cropped
+        ? packPath + "#" + cropX + "," + cropY + "," + cropW + "," + cropH
+        : packPath;
+    LoadedIcon cached = CACHE.get(key);
     if (cached != null) {
       return Optional.of(cached);
     }
@@ -48,10 +62,21 @@ public final class ServerPackIcons {
     try (InputStream in = res.get().open(); NativeImage raw = NativeImage.read(in)) {
       int w = raw.getWidth();
       int h = raw.getHeight();
+      int baseX = 0;
+      int baseY = 0;
+      if (cropped) {
+        if (cropX < 0 || cropY < 0 || cropX + cropW > w || cropY + cropH > h) {
+          return Optional.empty();
+        }
+        baseX = cropX;
+        baseY = cropY;
+        w = cropW;
+        h = cropH;
+      }
       int minX = w, minY = h, maxX = -1, maxY = -1;
       for (int y = 0; y < h; y++) {
         for (int x = 0; x < w; x++) {
-          int alpha = (raw.getPixel(x, y) >>> 24) & 0xFF;
+          int alpha = (raw.getPixel(baseX + x, baseY + y) >>> 24) & 0xFF;
           if (alpha > 8) {
             if (x < minX) minX = x;
             if (x > maxX) maxX = x;
@@ -69,14 +94,15 @@ public final class ServerPackIcons {
       try {
         for (int y = 0; y < th; y++) {
           for (int x = 0; x < tw; x++) {
-            trimmed.setPixel(x, y, raw.getPixel(minX + x, minY + y));
+            trimmed.setPixel(x, y, raw.getPixel(baseX + minX + x, baseY + minY + y));
           }
         }
       } catch (Throwable t) {
         trimmed.close();
         throw t;
       }
-      String name = packPath.substring(packPath.lastIndexOf('/') + 1).replace(".png", "_trimmed");
+      String name = packPath.substring(packPath.lastIndexOf('/') + 1).replace(".png", "_trimmed")
+          + Integer.toHexString(key.hashCode());
       Identifier dest = Identifier.fromNamespaceAndPath("openorigins", "pack/" + name);
       try {
         mc.getTextureManager().register(dest, new DynamicTexture(() -> "openorigins-pack-icon", trimmed));
@@ -85,7 +111,7 @@ public final class ServerPackIcons {
         throw t;
       }
       LoadedIcon icon = new LoadedIcon(dest, tw, th);
-      CACHE.put(packPath, icon);
+      CACHE.put(key, icon);
       return Optional.of(icon);
     } catch (Exception e) {
       return Optional.empty();

@@ -26,8 +26,14 @@ import net.minecraft.resources.Identifier;
  * The radial part renders instantly; the homes section fills in async.
  */
 public class TeleportMenuScreen extends Screen implements HomePanelHost {
+  /** {@code tile} picks one tile out of a pack sprite sheet ({x, y, w, h}), or
+   *  null for the whole texture. */
   private record Entry(String labelKey, String command, double angleDeg, String packPath, int yOff,
-      int rgb) {}
+      int rgb, int[] tile) {
+    Entry(String labelKey, String command, double angleDeg, String packPath, int yOff, int rgb) {
+      this(labelKey, command, angleDeg, packPath, yOff, rgb, null);
+    }
+  }
 
   /** Hue of each entry: the hover fill is tinted with the colour of the
    *  teleport it belongs to. */
@@ -38,11 +44,14 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
       new Entry("menu.openorigins.teleport.auction", "ah", 180.0,
           "textures/custom_ui/dialogue/auctioneer.png", 0, 0xFFC61A),
       new Entry("menu.openorigins.teleport.realm_menu", "realm", 240.0,
-          "textures/custom_ui/transport_menu/button_realms.png", 0, 0x5FB2FF),
+          "textures/custom_ui/realms_plains.png", 0, 0x5FB2FF,
+          new int[] {18, 0, 46, 46}),
       new Entry("menu.openorigins.teleport.badges", "badges", 300.0,
-          "textures/custom_ui/dialogue/badge_start_exploration.png", 0, 0xE0A63C),
+          "textures/custom/ui/badge_icons/challenges/badges_1.png", 0, 0xE0A63C,
+          new int[] {0, 0, 16, 16}),
       new Entry("menu.openorigins.teleport.wardrobe", "wardrobe", 0.0,
-          "textures/custom/decorations/hanger_shirt.png", 0, 0x5AD3C4),
+          "textures/custom/ui/badge_icons/challenges/cosmetics_1.png", 0, 0x5AD3C4,
+          new int[] {0, 0, 16, 16}),
       new Entry("menu.openorigins.teleport.realm", "realm tp", 60.0,
           "textures/custom_ui/transport_menu/button_homes.png", 16, 0xA972FF),
       new Entry("menu.openorigins.teleport.spawn", "spawn", 120.0,
@@ -283,7 +292,10 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
       double angle = Math.toRadians(entry.angleDeg);
       int x = (int) Math.round(cx + Math.cos(angle) * iconRadius) - ICON_SIZE / 2;
       int y = (int) Math.round(cy + Math.sin(angle) * iconRadius) - ICON_SIZE / 2 + entry.yOff;
-      Optional<ServerPackIcons.LoadedIcon> icon = ServerPackIcons.get(entry.packPath);
+      int[] tile = entry.tile;
+      Optional<ServerPackIcons.LoadedIcon> icon = tile == null
+          ? ServerPackIcons.get(entry.packPath)
+          : ServerPackIcons.get(entry.packPath, tile[0], tile[1], tile[2], tile[3]);
       if (icon.isPresent()) {
         ServerPackIcons.LoadedIcon li = icon.get();
         this.addRenderableWidget(new PackIconButton(x, y, ICON_SIZE,
