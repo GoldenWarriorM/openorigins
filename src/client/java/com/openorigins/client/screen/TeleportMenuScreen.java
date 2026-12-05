@@ -351,8 +351,19 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     this.panelViewW = this.visibleCols * cellW - HOME_GAP;
     int panelH = rows * cellH - HOME_GAP;
     this.panelX = this.width - this.panelViewW - PANEL_MARGIN;
-    this.panelY = Math.max(24,
-        Math.min((this.height - panelH) / 2, this.height - panelH - 12));
+    // Centre what is actually drawn: a trailing row of "+" cells draws no
+    // label under the icons, so its empty label band is not content and must
+    // not push the grid upwards.
+    boolean labelledLastRow = false;
+    for (int i = rows - 1; i < slots; i += rows) {
+      if (!cells.get(i).plus()) {
+        labelledLastRow = true;
+        break;
+      }
+    }
+    int visualH = panelH - (labelledLastRow ? 0 : HOME_LABEL_H + HOME_GAP);
+    int top = Math.min((this.height - visualH) / 2, this.height - panelH - 8);
+    this.panelY = Math.max(18, top);
     this.panelCount = slots;
     this.scrollMax = Math.max(0, this.panelCols - this.visibleCols);
     com.openorigins.client.util.DebugLog.info("[homes] teleport cells: {}",
