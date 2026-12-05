@@ -99,15 +99,14 @@ public final class CosmeticScanner {
             s.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
         if (data != null) {
           CompoundTag tag = data.copyTag();
-          sb.append(" keys=").append(tag.getAllKeys());
+          sb.append(" keys=").append(tag.keySet());
           net.minecraft.nbt.CompoundTag values =
               tag.getCompoundOrEmpty("PublicBukkitValues");
           if (!values.isEmpty()) {
-            sb.append(" bukkit=").append(values.getAllKeys());
+            sb.append(" bukkit=").append(values.keySet());
           }
         }
       }
-      net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(living.getType());
       com.openorigins.client.util.DebugLog.info("[OpenOrigins npc] {}#{} {}",
           net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(living.getType()),
           living.getId(), sb);
