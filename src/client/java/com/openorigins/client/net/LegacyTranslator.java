@@ -76,26 +76,6 @@ public final class LegacyTranslator {
     ensureTables();
     byte[] raw = new byte[buf.readableBytes()];
     buf.readBytes(raw);
-    // The server numbers items and components the way the connected client
-    // does, so the client's own codec is authoritative: it is the only frame
-    // that cannot silently map a component onto the wrong type (a shifted id
-    // still consumes the same bytes, which drops item_model and leaves the
-    // vanilla stand-in item - the goat spawn egg on NPC cosmetics).
-    // The tables stay as a fallback for a server that sends its old frame.
-    try {
-      RegistryFriendlyByteBuf own =
-          new RegistryFriendlyByteBuf(Unpooled.wrappedBuffer(raw), buf.registryAccess());
-      ItemStack stack = ItemStack.OPTIONAL_STREAM_CODEC.decode(own);
-      if (own.readableBytes() == 0) {
-        if (loggedNumbering.compareAndSet(false, true)) {
-          com.openorigins.client.util.DebugLog.info(
-              "[OpenOrigins] backitem decoded with the client's own item codec");
-        }
-        return stack;
-      }
-    } catch (RuntimeException ignored) {
-      // Not the client's own frame: try the legacy numberings below.
-    }
     List<Map<Integer, String>> numberings = List.of(COMPONENTS_262, COMPONENTS_263);
     RuntimeException last = null;
     for (int i = 0; i < numberings.size(); i++) {
