@@ -77,21 +77,54 @@ public final class LegacyTranslator {
     ensureTables();
     byte[] raw = new byte[buf.readableBytes()];
     buf.readBytes(raw);
+    ItemStack legacy = decodeLegacy(raw, buf.registryAccess());
+    // A cosmetic always carries item_model/custom_model_data. A bare stack means the
+    // frame is not in the server's legacy numbering, so the plain client codec (what
+    // Origins Enhanced uses) has to be tried before falling back to that stand-in.
+    if (legacy == null || legacy.getComponents().isEmpty()) {
+      ItemStack modern = decodeModern(raw, buf.registryAccess());
+      if (modern != null && !modern.isEmpty() && !modern.getComponents().isEmpty()) {
+        if (loggedNumbering.compareAndSet(false, true)) {
+          com.openorigins.client.util.DebugLog.info(
+              "[OpenOrigins] backitem decoded with the client codec ({} -> {})",
+              legacy == null ? "no legacy match" : BuiltInRegistries.ITEM.getKey(legacy.getItem()),
+              BuiltInRegistries.ITEM.getKey(modern.getItem()));
+        }
+        return modern;
+      }
+    }
+    if (legacy == null) {
+      throw new IllegalStateException("no component numbering matches this packet");
+    }
+    return legacy;
+  }
+
+  private static ItemStack decodeLegacy(byte[] raw, RegistryAccess registries) {
     List<Map<Integer, String>> numberings = List.of(COMPONENTS_262, COMPONENTS_263);
-    RuntimeException last = null;
     for (int i = 0; i < numberings.size(); i++) {
       try {
-        ItemStack stack = decodeRaw(raw, numberings.get(i), buf.registryAccess());        if (loggedNumbering.compareAndSet(false, true)) {
+        ItemStack stack = decodeRaw(raw, numberings.get(i), registries);
+        if (loggedNumbering.compareAndSet(false, true)) {
           com.openorigins.client.util.DebugLog.info(
               "[OpenOrigins] backitem decoded with {} component numbering",
               NUMBERING_NAMES.get(i));
         }
         return stack;
-      } catch (RuntimeException e) {
-        last = e;
+      } catch (RuntimeException ignored) {
       }
     }
-    throw new IllegalStateException("no component numbering matches this packet", last);
+    return null;
+  }
+
+  /** Plain vanilla read, as the 26.3 server sends it to Origins Enhanced. */
+  private static ItemStack decodeModern(byte[] raw, RegistryAccess registries) {
+    try {
+      RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.wrappedBuffer(raw), registries);
+      ItemStack stack = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
+      return buf.readableBytes() == 0 ? stack : null;
+    } catch (RuntimeException e) {
+      return null;
+    }
   }
 
   private static ItemStack decodeRaw(byte[] raw, Map<Integer, String> numbering,

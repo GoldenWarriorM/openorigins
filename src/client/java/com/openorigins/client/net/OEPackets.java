@@ -115,6 +115,9 @@ public final class OEPackets {
     }
   }
 
+  private static final java.util.Set<String> openorigins$loggedBareNpc =
+      java.util.concurrent.ConcurrentHashMap.newKeySet();
+
   private static void onBackItem(OEBuffer buf) {
     int entityId = buf.readVarInt();
     Minecraft mc = Minecraft.getInstance();
@@ -138,6 +141,17 @@ public final class OEPackets {
       com.openorigins.client.util.DebugLog.warn("[OpenOrigins] backitem decode failed: {}: {} ({} bytes, head={})",
           t.getClass().getSimpleName(), t.getMessage(), raw.length, hex);
       stack = ItemStack.EMPTY;
+    }
+    if (target != mc.player && stack.getComponents().isEmpty()
+        && openorigins$loggedBareNpc.add(target.getType().toString())) {
+      StringBuilder hex = new StringBuilder();
+      for (byte b : raw) {
+        hex.append(String.format("%02x", b));
+      }
+      com.openorigins.client.util.DebugLog.warn(
+          "[OpenOrigins] bare backitem {} for {}: {} bytes {}",
+          net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()),
+          target.getType().toShortString(), raw.length, hex);
     }
     EntityData.setBackItem(entityId, stack.isEmpty() ? null : stack);
     if (!loggedBackItem) {
