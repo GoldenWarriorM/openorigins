@@ -39,7 +39,10 @@ public abstract class AvatarBackItemMixin {
   @Inject(method = "extractRenderState", at = @At("TAIL"), require = 0)
   private void openorigins$extractBackItem(LivingEntity entity, LivingEntityRenderState state,
       float partialTick, CallbackInfo ci) {
-    if (!(entity instanceof Avatar avatar) || !(state instanceof AvatarRenderState avatarState)) {
+    // Players only: Mannequin extends Avatar, so an Avatar check also matched the
+    // server NPCs and drew their back-slot stand-in item over the real model.
+    if (!(entity instanceof net.minecraft.world.entity.player.Player avatar)
+        || !(state instanceof AvatarRenderState avatarState)) {
       return;
     }
     BackItemHolder holder = (BackItemHolder) avatarState;
