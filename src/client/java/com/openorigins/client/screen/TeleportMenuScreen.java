@@ -54,7 +54,7 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
   private static final int PANEL_MARGIN = 10;
   /** Clearance kept between the radial ring and the homes panel. */
   private static final int RING_CLEARANCE = 34;
-  private static final int SCROLLBAR_H = 6;
+  private static final int SCROLLBAR_H = 8;
   /** Smallest home cell; below it the grid wraps instead of shrinking further. */
   private static final int MIN_CELL = 24;
   /** Vertical room kept for the header title and the bottom margin. */
@@ -362,12 +362,14 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
         break;
       }
     }
-    int visualH = panelH - (labelledLastRow ? 0 : HOME_LABEL_H + HOME_GAP);
-    int top = Math.min((this.height - visualH) / 2, this.height - panelH - 8);
-    this.panelY = Math.max(18, top);
-    this.panelCount = slots;
     this.pages = Math.max(1,
         (this.panelCols + this.visibleCols - 1) / this.visibleCols);
+    int visualH = panelH - (labelledLastRow ? 0 : HOME_LABEL_H + HOME_GAP);
+    // Leave room for the scrollbar under the grid so it never sits on a row.
+    int bottomReserve = this.pages > 1 ? SCROLLBAR_H + 10 : 8;
+    int top = Math.min((this.height - visualH) / 2, this.height - panelH - bottomReserve);
+    this.panelY = Math.max(18, top);
+    this.panelCount = slots;
     com.openorigins.client.util.DebugLog.info("[homes] teleport cells: {}",
         cells.stream().map(c -> c.plus() ? "+" : c.label() + "->" + c.command())
             .collect(java.util.stream.Collectors.joining(", ")));
@@ -414,9 +416,14 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     }
   }
 
-  /** Bottom edge of the grid, where the horizontal scrollbar sits. */
+  /**
+   * Horizontal scrollbar under the grid. Clamped into the screen: a tall grid
+   * centred near the bottom edge used to push the bar off-screen, where there
+   * was nothing left to grab.
+   */
   private int scrollbarY() {
-    return this.panelY + this.panelRows * this.panelCellH - HOME_GAP + 6;
+    int below = this.panelY + this.panelRows * this.panelCellH - HOME_GAP + 6;
+    return Math.min(below, this.height - SCROLLBAR_H - 4);
   }
 
   /** Thumb width: one page of the track. */
@@ -424,25 +431,28 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     return Math.max(12, this.panelViewW / Math.max(1, this.pages));
   }
 
-  private void drawHomeScrollbar(GuiGraphicsExtractor g) {
+  private void drawHomeScrollbar(GuiGraphicsExtractor g, int mouseX, int mouseY) {
     if (this.pages <= 1 || this.panelViewW <= 0) {
       return;
     }
     int y = this.scrollbarY();
-    g.fill(this.panelX, y, this.panelX + this.panelViewW, y + SCROLLBAR_H, 0xFF1E1E1E);
+    boolean hover = this.overScrollbar(mouseX, mouseY) || this.draggingScrollbar;
+    g.fill(this.panelX, y, this.panelX + this.panelViewW, y + SCROLLBAR_H,
+        hover ? 0xFF444444 : 0xFF1E1E1E);
     int tw = this.thumbWidth();
     int travel = Math.max(1, this.panelViewW - tw);
     int tx = this.panelX + Math.round(travel * (this.page / (float) (this.pages - 1)));
-    g.fill(tx, y, tx + tw, y + SCROLLBAR_H, 0xFFC8C8C8);
+    g.fill(tx, y, tx + tw, y + SCROLLBAR_H, hover ? 0xFFFFFFFF : 0xFFC8C8C8);
   }
 
+  /** Draggable band around the bar; generous so the thumb is easy to grab. */
   private boolean overScrollbar(double mx, double my) {
     if (this.pages <= 1 || this.panelViewW <= 0) {
       return false;
     }
     int y = this.scrollbarY();
-    return mx >= this.panelX - 2 && mx <= this.panelX + this.panelViewW + 2
-        && my >= y - 2 && my <= y + SCROLLBAR_H + 2;
+    return mx >= this.panelX - 4 && mx <= this.panelX + this.panelViewW + 4
+        && my >= y - 6 && my <= y + SCROLLBAR_H + 6;
   }
 
   /** Swipes the thumb page by page: the cursor picks the page it points at. */
@@ -590,7 +600,7 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
       int hw = this.font.width(header);
       extractor.text(this.font, header, this.panelX + this.panelViewW / 2 - hw / 2,
           this.panelY - 16, 0xFFFFFFFF);
-      this.drawHomeScrollbar(extractor);
+      this.drawHomeScrollbar(extractor, mouseX, mouseY);
     }
     if (this.worldPanelCount > 0) {
       Component wheader = Component.translatable("menu.openorigins.worlds.title");
