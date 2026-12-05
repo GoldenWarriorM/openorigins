@@ -21,7 +21,8 @@ import net.minecraft.resources.Identifier;
 
 /**
  * Radial teleport menu with icons loaded at runtime from the server resource pack,
- * plus a homes panel docked to the right edge (3 columns, up to 15).
+ * plus a homes panel docked to the right edge (5, 6, 12, 15, 18 or 21 slots,
+ * scrolling horizontally when the columns do not fit the window).
  * The radial part renders instantly; the homes section fills in async.
  */
 public class TeleportMenuScreen extends Screen implements HomePanelHost {
@@ -45,11 +46,15 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
   };
   private static final int ICON_SIZE = 56;
   private static final int RADIUS = 95;
-  static final int HOME_COLS = 3;
   static final int HOME_ICON = 40;
   static final int HOME_GAP = 8;
   static final int HOME_LABEL_H = 12;
-  static final int HOME_MAX = 15;
+  static final int HOME_MAX = com.openorigins.client.util.HomeLayout.MAX;
+  /** Right edge inset of the homes panel. */
+  private static final int PANEL_MARGIN = 10;
+  /** Clearance kept between the radial ring and the homes panel. */
+  private static final int RING_CLEARANCE = 34;
+  private static final int SCROLLBAR_H = 6;
   /** Inner edge of the fill, outside the centre: a sector spans up to ninety
    *  degrees here, so a wedge reaching the middle converges to a point and
    *  reads as a diamond. A band that starts away from the centre keeps the
@@ -94,6 +99,20 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
   private int panelX;
   private int panelY;
   private int panelCount;
+  /** Grid shape of the panel (rows x columns) as HomeLayout gives it. */
+  private int panelRows;
+  private int panelCols;
+  /** Width of the visible grid window; the columns beyond it scroll. */
+  private int panelViewW;
+  private int visibleCols;
+  /** First visible column, and how far it can scroll. */
+  private int scrollCol;
+  private int scrollMax;
+  private boolean draggingScrollbar;
+  /** Home cells with their column, so scrolling only moves their x. */
+  private final java.util.List<PlacedCell> homeCells = new java.util.ArrayList<>();
+
+  private record PlacedCell(net.minecraft.client.gui.components.AbstractWidget widget, int col) {}
   private int worldPanelX;
   private int worldPanelY;
   private int worldPanelCount;
@@ -139,12 +158,13 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
   }
 
   private int homePanelWidth() {
-    List<HomeInfoCache.Cell> cells = this.homes == null ? List.of() : HomeInfoCache.cellsFor(this.homes);
-    if (cells.isEmpty()) {
-      return 0;
-    }
-    int cols = Math.min(HOME_COLS, (cells.size() + 4) / 5);
-    return cols * (HOME_ICON + HOME_GAP) - HOME_GAP;
+    return this.panelCount > 0 ? this.panelViewW : 0;
+  }
+
+  /** Width the homes panel may use before its columns start scrolling. */
+  private int panelBudgetWidth() {
+    int ringEdge = this.width / 2 + RADIUS + RING_CLEARANCE;
+    return Math.max(HOME_ICON, this.width - PANEL_MARGIN - ringEdge);
   }
 
   private int worldPanelWidth() {
@@ -266,6 +286,10 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
 
   private void buildHomePanel() {
     this.panelCount = 0;
+    this.panelViewW = 0;
+    this.scrollCol = 0;
+    this.scrollMax = 0;
+    this.homeCells.clear();
     java.util.List<HomeInfoCache.Cell> cells;
     if (this.homes == null) {
       return;
@@ -278,10 +302,10 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
       cells = HomeInfoCache.cellsFor(this.homes);
     }
     int manual = com.openorigins.client.OpenOriginsConfig.getInstance().getHomeCapacity();
-    int target = manual > 0 ? Math.min(manual, 15)
+    int target = manual > 0 ? Math.min(manual, HOME_MAX)
         : HomeInfoCache.capacity() > 0 ? HomeInfoCache.capacity()
         : Math.max(5, cells.size());
-    while (cells.size() < target && cells.size() < 15) {
+    while (cells.size() < target && cells.size() < HOME_MAX) {
       cells.add(new HomeInfoCache.Cell("", "", true));
     }
     if (cells.isEmpty()) {
@@ -295,36 +319,118 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     }
     ServerPackIcons.get(HomeInfoCache.PLUS_ICON).ifPresent(li -> icons.put("\0plus", li));
     int cellW = HOME_ICON + HOME_GAP;
-    int cols = Math.min(HOME_COLS, (cells.size() + 4) / 5);
-    int rows = Math.min(5, cells.size());
-    int panelW = cols * cellW - HOME_GAP;
-    int panelH = rows * (HOME_ICON + HOME_LABEL_H + HOME_GAP) - HOME_GAP;
-    this.panelX = this.width - panelW - 10;
+    int cellH = HOME_ICON + HOME_LABEL_H + HOME_GAP;
+    int slots = cells.size();
+    this.panelRows = com.openorigins.client.util.HomeLayout.rows(slots);
+    this.panelCols = com.openorigins.client.util.HomeLayout.cols(slots);
+    // Tall shapes (7 rows) do not fit a short window: keep the slots readable
+    // by wrapping into more, narrower columns, which then scroll sideways.
+    int maxRows = Math.max(1, (this.height - 96 + HOME_GAP) / cellH);
+    if (this.panelRows > maxRows) {
+      this.panelRows = maxRows;
+      this.panelCols = Math.max(1, (slots + maxRows - 1) / maxRows);
+    }
+    this.visibleCols = Math.max(1, Math.min(this.panelCols, this.panelBudgetWidth() / cellW));
+    this.panelViewW = this.visibleCols * cellW - HOME_GAP;
+    int panelH = this.panelRows * cellH - HOME_GAP;
+    this.panelX = this.width - this.panelViewW - PANEL_MARGIN;
     this.panelY = Math.max(48, (this.height - panelH) / 2);
-    this.panelCount = cells.size();
+    this.panelCount = slots;
+    this.scrollMax = Math.max(0, this.panelCols - this.visibleCols);
     com.openorigins.client.util.DebugLog.info("[homes] teleport cells: {}",
         cells.stream().map(c -> c.plus() ? "+" : c.label() + "->" + c.command())
             .collect(java.util.stream.Collectors.joining(", ")));
-    for (int i = 0; i < cells.size(); i++) {
+    for (int i = 0; i < slots; i++) {
       HomeInfoCache.Cell cell = cells.get(i);
-      int col = i / 5;
-      int row = i % 5;
-      int x = this.panelX + col * cellW;
-      int y = this.panelY + row * (HOME_ICON + HOME_LABEL_H + HOME_GAP);
+      int col = i / this.panelRows;
+      int row = i % this.panelRows;
+      int y = this.panelY + row * cellH;
+      net.minecraft.client.gui.components.AbstractWidget widget;
       if (!cell.plus()) {
         String name = cell.label();
         String cmd = cell.command();
-        this.addRenderableWidget(makeHomeCell(this.minecraft, x, y, HOME_ICON, name,
-            () -> teleportHome(cmd), () -> deleteHome(cmd)));
+        widget = makeHomeCell(this.minecraft, this.panelX, y, HOME_ICON, name,
+            () -> teleportHome(cmd), () -> deleteHome(cmd));
       } else {
-        this.addRenderableWidget(makePlusCell(x, y, HOME_ICON, () -> {
+        widget = makePlusCell(this.panelX, y, HOME_ICON, () -> {
           if (this.minecraft != null) {
             SetHomeScreen.returnTo = TeleportMenuScreen::new;
             this.minecraft.gui.setScreen(new SetHomeScreen());
           }
-        }));
+        });
       }
+      this.addRenderableWidget(widget);
+      this.homeCells.add(new PlacedCell(widget, col));
     }
+    this.layoutHomeCells();
+  }
+
+  /** Places the cells for the current scroll; off-window columns are hidden. */
+  private void layoutHomeCells() {
+    int cellW = HOME_ICON + HOME_GAP;
+    for (PlacedCell p : this.homeCells) {
+      int offset = p.col() - this.scrollCol;
+      p.widget().setX(this.panelX + offset * cellW);
+      p.widget().visible = offset >= 0 && offset < this.visibleCols;
+    }
+  }
+
+  private void setScrollCol(int col) {
+    int clamped = Math.max(0, Math.min(this.scrollMax, col));
+    if (clamped != this.scrollCol) {
+      this.scrollCol = clamped;
+      this.layoutHomeCells();
+    }
+  }
+
+  /** Bottom edge of the grid, where the horizontal scrollbar sits. */
+  private int scrollbarY() {
+    return this.panelY + this.panelRows * (HOME_ICON + HOME_LABEL_H + HOME_GAP) - HOME_GAP + 6;
+  }
+
+  /** Thumb width: the share of the grid the window shows. */
+  private int thumbWidth() {
+    return Math.max(16, (int) Math.round(
+        this.panelViewW * (this.visibleCols / (double) Math.max(1, this.panelCols))));
+  }
+
+  private void drawHomeScrollbar(GuiGraphicsExtractor g) {
+    if (this.scrollMax <= 0 || this.panelViewW <= 0) {
+      return;
+    }
+    int y = this.scrollbarY();
+    g.fill(this.panelX, y, this.panelX + this.panelViewW, y + SCROLLBAR_H, 0xFF1E1E1E);
+    int tw = this.thumbWidth();
+    int travel = Math.max(1, this.panelViewW - tw);
+    int tx = this.panelX + Math.round(travel * (this.scrollCol / (float) this.scrollMax));
+    g.fill(tx, y, tx + tw, y + SCROLLBAR_H, 0xFFC8C8C8);
+  }
+
+  private boolean overScrollbar(double mx, double my) {
+    if (this.scrollMax <= 0 || this.panelViewW <= 0) {
+      return false;
+    }
+    int y = this.scrollbarY();
+    return mx >= this.panelX - 2 && mx <= this.panelX + this.panelViewW + 2
+        && my >= y - 2 && my <= y + SCROLLBAR_H + 2;
+  }
+
+  /** Drags the grid so the thumb follows the cursor. */
+  private void scrollToThumb(double mx) {
+    int tw = this.thumbWidth();
+    int travel = Math.max(1, this.panelViewW - tw);
+    double rel = (mx - this.panelX - tw / 2.0) / travel;
+    rel = Math.max(0.0, Math.min(1.0, rel));
+    this.setScrollCol((int) Math.round(rel * this.scrollMax));
+  }
+
+  /** True while the cursor is over the homes panel window. */
+  private boolean overHomePanel(double mx, double my) {
+    if (this.panelViewW <= 0) {
+      return false;
+    }
+    return mx >= this.panelX - 4 && mx <= this.panelX + this.panelViewW + 4
+        && my >= this.panelY - 18 && my <= this.scrollbarY() + SCROLLBAR_H + 4;
   }
 
   private void buildWorldPanel() {
@@ -449,9 +555,9 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     if (this.panelCount > 0) {
       Component header = Component.translatable("menu.openorigins.homes.title");
       int hw = this.font.width(header);
-      int cols = Math.min(HOME_COLS, (this.panelCount + 4) / 5);
-      int gridW = cols * (HOME_ICON + HOME_GAP) - HOME_GAP;
-      extractor.text(this.font, header, this.panelX + gridW / 2 - hw / 2, this.panelY - 16, 0xFFFFFFFF);
+      extractor.text(this.font, header, this.panelX + this.panelViewW / 2 - hw / 2,
+          this.panelY - 16, 0xFFFFFFFF);
+      this.drawHomeScrollbar(extractor);
     }
     if (this.worldPanelCount > 0) {
       Component wheader = Component.translatable("menu.openorigins.worlds.title");
@@ -535,6 +641,11 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
   @Override
   public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event,
       boolean doubleClick) {
+    if (event.button() == 0 && this.overScrollbar(event.x(), event.y())) {
+      this.draggingScrollbar = true;
+      this.scrollToThumb(event.x());
+      return true;
+    }
     if (event.button() == 0) {
       Entry entry = this.entryAt(event.x(), event.y());
       if (entry != null) {
@@ -549,6 +660,35 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
       }
     }
     return super.mouseClicked(event, doubleClick);
+  }
+
+  @Override
+  public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event,
+      double dragX, double dragY) {
+    if (this.draggingScrollbar) {
+      this.scrollToThumb(event.x());
+      return true;
+    }
+    return super.mouseDragged(event, dragX, dragY);
+  }
+
+  @Override
+  public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+    this.draggingScrollbar = false;
+    return super.mouseReleased(event);
+  }
+
+  /** Wheel over the panel scrolls its columns; elsewhere the wheel is free. */
+  @Override
+  public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    if (this.scrollMax > 0 && this.overHomePanel(mouseX, mouseY)) {
+      double delta = scrollX != 0 ? scrollX : scrollY;
+      if (delta != 0) {
+        this.setScrollCol(this.scrollCol - (int) Math.signum(delta));
+        return true;
+      }
+    }
+    return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
   }
 
   /**

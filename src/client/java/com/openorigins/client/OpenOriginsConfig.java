@@ -124,8 +124,8 @@ public final class OpenOriginsConfig {
       if (cap != null) {
         try {
           int v = Integer.parseInt(cap.trim());
-          if (v >= 0 && v <= 15) {
-            homeCapacity = v;
+          if (v >= 0 && v <= com.openorigins.client.util.HomeLayout.MAX) {
+            homeCapacity = v == 0 ? 0 : com.openorigins.client.util.HomeLayout.snap(v);
           }
         } catch (NumberFormatException ignored) {
         }
@@ -397,8 +397,11 @@ public final class OpenOriginsConfig {
     allayArmsShiftTexels = Math.max(-32.0f, Math.min(32.0f, v));
     save();
   }
+  /** 0 keeps the server hint, otherwise the count snaps to a grid step. */
   public void setHomeCapacity(int v) {
-    homeCapacity = Math.max(0, Math.min(15, v));
+    homeCapacity = v <= 0 ? 0
+        : com.openorigins.client.util.HomeLayout.snap(
+            Math.min(com.openorigins.client.util.HomeLayout.MAX, v));
     save();
   }
 

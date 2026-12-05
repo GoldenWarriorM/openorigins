@@ -478,9 +478,10 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
                 !OpenOriginsConfig.getInstance().isPauseConfigButton()),
             true, v -> OpenOriginsConfig.getInstance().setPauseConfigButton(v)));
         out.add(new StepperRow(this, "config.openorigins.max_slots",
-            "config.openorigins.capacity_hint", 0, 15,
+            "config.openorigins.capacity_hint",
             () -> OpenOriginsConfig.getInstance().getHomeCapacity(),
-            v -> OpenOriginsConfig.getInstance().setHomeCapacity(v), 5));
+            v -> OpenOriginsConfig.getInstance().setHomeCapacity(v), 5,
+            com.openorigins.client.util.HomeLayout.STEPS));
         out.add(new StepperRow(this, "config.openorigins.command_gap",
             "config.openorigins.command_gap_hint", 0, 5000,
             () -> OpenOriginsConfig.getInstance().getCommandGapMs(),
@@ -1243,6 +1244,8 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
     private final Button plusButton;
     private final int defaultValue;
     private final int step;
+    /** Explicit values the buttons walk through, or null for arithmetic steps. */
+    private final int[] steps;
     private final Button resetButton;
     private net.minecraft.client.gui.components.EditBox field;
     /** Uncommitted typed digits, kept across feed rebuilds; per labelKey. */
@@ -1256,13 +1259,27 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
 
     public StepperRow(FeatureList list, String labelKey, String tooltipKey, int min, int max,
         java.util.function.IntSupplier get, java.util.function.IntConsumer set, int defaultValue) {
-      this(list, labelKey, tooltipKey, min, max, get, set, defaultValue, 1);
+      this(list, labelKey, tooltipKey, min, max, get, set, defaultValue, 1, null);
     }
 
     /** Same, with a wider arithmetic step for the - and + buttons. */
     public StepperRow(FeatureList list, String labelKey, String tooltipKey, int min, int max,
         java.util.function.IntSupplier get, java.util.function.IntConsumer set, int defaultValue,
         int step) {
+      this(list, labelKey, tooltipKey, min, max, get, set, defaultValue, step, null);
+    }
+
+    /** Steps through an explicit value list instead of a fixed increment. */
+    public StepperRow(FeatureList list, String labelKey, String tooltipKey,
+        java.util.function.IntSupplier get, java.util.function.IntConsumer set, int defaultValue,
+        int[] steps) {
+      this(list, labelKey, tooltipKey, steps[0], steps[steps.length - 1], get, set, defaultValue,
+          1, steps);
+    }
+
+    private StepperRow(FeatureList list, String labelKey, String tooltipKey, int min, int max,
+        java.util.function.IntSupplier get, java.util.function.IntConsumer set, int defaultValue,
+        int step, int[] steps) {
       this.list = list;
       this.labelKey = labelKey;
       this.tooltipKey = tooltipKey;
@@ -1272,13 +1289,14 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
       this.set = set;
       this.defaultValue = defaultValue;
       this.step = Math.max(1, step);
+      this.steps = steps;
       this.minusButton = Button.builder(Component.literal("-"), b -> {
-        this.set.accept(Math.max(this.min, this.get.getAsInt() - this.step));
+        this.set.accept(this.stepFrom(this.get.getAsInt(), -1));
         DRAFTS.remove(this.labelKey);
         this.list.refreshEntries();
       }).bounds(0, 0, 20, 20).build();
       this.plusButton = Button.builder(Component.literal("+"), b -> {
-        this.set.accept(Math.min(this.max, this.get.getAsInt() + this.step));
+        this.set.accept(this.stepFrom(this.get.getAsInt(), 1));
         DRAFTS.remove(this.labelKey);
         this.list.refreshEntries();
       }).bounds(0, 0, 20, 20).build();
@@ -1296,6 +1314,28 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
       this.plusButton.setTooltip(hint);
       this.resetButton.setTooltip(hint);
       this.refreshEntry();
+    }
+
+    /** Value one click of the - (dir < 0) or + button lands on. */
+    private int stepFrom(int value, int dir) {
+      if (this.steps == null) {
+        return dir > 0 ? Math.min(this.max, value + this.step)
+            : Math.max(this.min, value - this.step);
+      }
+      if (dir > 0) {
+        for (int s : this.steps) {
+          if (value < s) {
+            return s;
+          }
+        }
+        return this.steps[this.steps.length - 1];
+      }
+      for (int i = this.steps.length - 1; i >= 0; i--) {
+        if (value > this.steps[i]) {
+          return this.steps[i];
+        }
+      }
+      return this.steps[0];
     }
 
     public void refreshEntry() {

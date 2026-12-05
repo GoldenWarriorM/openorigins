@@ -734,8 +734,8 @@ public final class HomeInfoCache {
     java.util.List<Cell> cells = new ArrayList<>(homes);
     cells.addAll(pluses);
     int max = com.openorigins.client.OpenOriginsConfig.getInstance().getHomeCapacity();
-    if (max < 1 || max > 15) {
-      max = 5;
+    if (max < 1 || max > HomeLayout.MAX) {
+      max = HomeLayout.MIN;
     }
     java.util.List<Cell> homesOnly = new ArrayList<>();
     java.util.List<Cell> plusOnly = new ArrayList<>();
@@ -743,10 +743,10 @@ public final class HomeInfoCache {
       (c.plus() ? plusOnly : homesOnly).add(c);
     }
     java.util.List<Cell> out = new ArrayList<>(homesOnly);
-    while (out.size() < max && out.size() < 15 && !plusOnly.isEmpty()) {
+    while (out.size() < max && out.size() < HomeLayout.MAX && !plusOnly.isEmpty()) {
       out.add(plusOnly.remove(0));
     }
-    return out.size() > 15 ? out.subList(0, 15) : out;
+    return out.size() > HomeLayout.MAX ? out.subList(0, HomeLayout.MAX) : out;
   }
 
   private static Path file() {

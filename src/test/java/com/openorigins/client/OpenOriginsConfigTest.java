@@ -82,7 +82,7 @@ class OpenOriginsConfigTest {
   void settingsSurviveSaveAndReload() {
     config.setEnabled(OriginFeature.SMOOTH_ANIMATIONS, false);
     config.setEnabled(OriginFeature.ENTITY_EXTRAPOLATION, true);
-    config.setHomeCapacity(9);
+    config.setHomeCapacity(12);
     config.setExtrapMs(500);
     config.setUseHandshake(false);
     config.setBadgerHudCorner(OpenOriginsConfig.HudCorner.BOTTOM_RIGHT);
@@ -92,7 +92,7 @@ class OpenOriginsConfigTest {
 
     assertFalse(config.isEnabled(OriginFeature.SMOOTH_ANIMATIONS));
     assertTrue(config.isEnabled(OriginFeature.ENTITY_EXTRAPOLATION));
-    assertEquals(9, config.getHomeCapacity());
+    assertEquals(12, config.getHomeCapacity());
     assertEquals(500, config.getExtrapMs());
     assertFalse(config.isUseHandshake());
     assertEquals(OpenOriginsConfig.HudCorner.BOTTOM_RIGHT, config.getBadgerHudCorner());
@@ -131,7 +131,9 @@ class OpenOriginsConfigTest {
   @Test
   void settersClampOutOfRangeValues() {
     config.setHomeCapacity(99);
-    assertEquals(15, config.getHomeCapacity());
+    assertEquals(21, config.getHomeCapacity());
+    config.setHomeCapacity(9);
+    assertEquals(6, config.getHomeCapacity());
     config.setHomeCapacity(-5);
     assertEquals(0, config.getHomeCapacity());
 
