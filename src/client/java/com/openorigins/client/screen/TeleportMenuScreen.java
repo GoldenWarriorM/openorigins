@@ -31,18 +31,21 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
 
   /** Hue of each entry: the hover fill is tinted with the colour of the
    *  teleport it belongs to. */
+  /** Even around the full circle: 60 degrees apart is the tightest step that
+   *  still fits a 56px icon plus its label at R=95 (the chord is ~95px).
+   *  Anything closer and neighbouring icons cover each other's captions. */
   private static final Entry[] ENTRIES = {
       new Entry("menu.openorigins.teleport.auction", "ah", 180.0,
           "textures/custom_ui/dialogue/auctioneer.png", 0, 0xFFC61A),
-      new Entry("menu.openorigins.teleport.realm_menu", "realm", 145.0,
+      new Entry("menu.openorigins.teleport.realm_menu", "realm", 240.0,
           "textures/custom_ui/transport_menu/button_realms.png", 0, 0x5FB2FF),
-      new Entry("menu.openorigins.teleport.badges", "badges", 110.0,
+      new Entry("menu.openorigins.teleport.badges", "badges", 300.0,
           "textures/custom_ui/dialogue/badge_start_exploration.png", 0, 0xE0A63C),
-      new Entry("menu.openorigins.teleport.wardrobe", "wardrobe", 75.0,
+      new Entry("menu.openorigins.teleport.wardrobe", "wardrobe", 0.0,
           "textures/custom/decorations/hanger_shirt.png", 0, 0x5AD3C4),
-      new Entry("menu.openorigins.teleport.realm", "realm tp", 40.0,
+      new Entry("menu.openorigins.teleport.realm", "realm tp", 60.0,
           "textures/custom_ui/transport_menu/button_homes.png", 16, 0xA972FF),
-      new Entry("menu.openorigins.teleport.spawn", "spawn", 5.0,
+      new Entry("menu.openorigins.teleport.spawn", "spawn", 120.0,
           "textures/custom_ui/transport_menu/button_origin_isles.png", 16, 0xFF4A3F),
   };
   private static final int ICON_SIZE = 56;
@@ -275,10 +278,11 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     int disc = (int) Math.round(this.hitRadius());
     this.addRenderableWidget(new SectorCatcher((int) Math.round(cx) - disc,
         (int) Math.round(cy) - disc, disc * 2, disc * 2));
+    double iconRadius = this.iconRadius();
     for (Entry entry : ENTRIES) {
       double angle = Math.toRadians(entry.angleDeg);
-      int x = (int) Math.round(cx + Math.cos(angle) * RADIUS) - ICON_SIZE / 2;
-      int y = (int) Math.round(cy + Math.sin(angle) * RADIUS) - ICON_SIZE / 2 + entry.yOff;
+      int x = (int) Math.round(cx + Math.cos(angle) * iconRadius) - ICON_SIZE / 2;
+      int y = (int) Math.round(cy + Math.sin(angle) * iconRadius) - ICON_SIZE / 2 + entry.yOff;
       Optional<ServerPackIcons.LoadedIcon> icon = ServerPackIcons.get(entry.packPath);
       if (icon.isPresent()) {
         ServerPackIcons.LoadedIcon li = icon.get();
@@ -768,6 +772,12 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
    * Clickable circle: the icon ring plus its size, clamped so it always ends
    * before the homes and worlds panels (whatever the window width).
    */
+  /** Icons sit a little inside the click disc: when the side panels squeeze
+   *  the disc, the icons must follow it instead of hanging outside. */
+  private double iconRadius() {
+    return Math.max(ICON_SIZE * 0.6, Math.min(RADIUS, this.hitRadius() - ICON_SIZE / 2.0 - 4.0));
+  }
+
   private double hitRadius() {
     double r = HIT_RADIUS_MAX;
     int panelW = this.homePanelWidth();
