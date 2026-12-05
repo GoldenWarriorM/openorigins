@@ -38,30 +38,29 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
         int[] tile) {
       this(labelKey, command, angleDeg, packPath, yOff, rgb, tile, null);
     }
+
+    static Entry of(com.openorigins.client.util.RadialActions.Action action, double angleDeg) {
+      return new Entry(action.labelKey(), action.command(), angleDeg, action.packPath(),
+          action.yOff(), action.rgb(), action.tile(), action.overlayPath());
+    }
   }
 
-  /** Hue of each entry: the hover fill is tinted with the colour of the
-   *  teleport it belongs to. */
-  /** Even around the full circle: 60 degrees apart is the tightest step that
-   *  still fits a 56px icon plus its label at R=95 (the chord is ~95px).
-   *  Anything closer and neighbouring icons cover each other's captions. */
-  private static final Entry[] ENTRIES = {
-      new Entry("menu.openorigins.teleport.auction", "ah", 180.0,
-          "textures/custom_ui/dialogue/auctioneer.png", 0, 0xFFC61A),
-      new Entry("menu.openorigins.teleport.realm_menu", "realm", 240.0,
-          "textures/custom_ui/transport_menu/button_homes.png", 16, 0x5FB2FF, null,
-          "textures/custom_ui/transport_realms_menu/button_settings.png"),
-      new Entry("menu.openorigins.teleport.badges", "badges", 300.0,
-          "textures/custom/ui/badge_icons/challenges/badges_3.png", 0, 0xE0A63C,
-          new int[] {0, 0, 16, 16}),
-      new Entry("menu.openorigins.teleport.wardrobe", "wardrobe", 0.0,
-          "textures/custom/ui/badge_icons/challenges/cosmetics_3.png", 0, 0x5AD3C4,
-          new int[] {0, 0, 16, 16}),
-      new Entry("menu.openorigins.teleport.realm", "realm tp", 60.0,
-          "textures/custom_ui/transport_menu/button_homes.png", 16, 0xA972FF),
-      new Entry("menu.openorigins.teleport.spawn", "spawn", 120.0,
-          "textures/custom_ui/transport_menu/button_origin_isles.png", 16, 0xFF4A3F),
-  };
+  /** The placed buttons, straight from the player's saved layout. */
+  private Entry[] entries = new Entry[0];
+
+  /** Rebuilds the ring from the layout file; unknown ids are dropped. */
+  private void loadEntries() {
+    java.util.List<Entry> list = new java.util.ArrayList<>();
+    for (com.openorigins.client.util.RadialLayout.Item item
+        : com.openorigins.client.util.RadialLayout.items()) {
+      com.openorigins.client.util.RadialActions.Action action =
+          com.openorigins.client.util.RadialActions.byId(item.id());
+      if (action != null) {
+        list.add(Entry.of(action, item.angle()));
+      }
+    }
+    this.entries = list.toArray(new Entry[0]);
+  }
   private static final int ICON_SIZE = 56;
   private static final int RADIUS = 95;
   static final int HOME_ICON = 40;
@@ -211,6 +210,7 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     if (this.homes == null && this.minecraft != null && this.minecraft.player != null) {
       this.homes = new ArrayList<>(HomeInfoCache.names());
     }
+    this.loadEntries();
     this.buildAll();
     HomeFetch.ensureFresh();
     // Audit 38: arm the retry clock when the panel is empty, so a failed or
@@ -293,7 +293,7 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     this.addRenderableWidget(new SectorCatcher((int) Math.round(cx) - disc,
         (int) Math.round(cy) - disc, disc * 2, disc * 2));
     double iconRadius = this.iconRadius();
-    for (Entry entry : ENTRIES) {
+    for (Entry entry : this.entries) {
       double angle = Math.toRadians(entry.angleDeg);
       int x = (int) Math.round(cx + Math.cos(angle) * iconRadius) - ICON_SIZE / 2;
       int y = (int) Math.round(cy + Math.sin(angle) * iconRadius) - ICON_SIZE / 2 + entry.yOff;
@@ -624,6 +624,11 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     int titleWidth = this.font.width(this.title);
     double tcx = this.radialCx();
     extractor.text(this.font, this.title, (int) tcx - titleWidth / 2, 20, 0xFFFFFFFF);
+    if (this.entries.length > 0) {
+      Component editHint = Component.translatable("menu.openorigins.teleport.edit_hint");
+      extractor.text(this.font, editHint, (int) tcx - this.font.width(editHint) / 2,
+          (int) this.radialY + (int) FILL_INNER + 6, 0xFF9AA3AE);
+    }
     if (this.panelCount > 0) {
       Component header = Component.translatable("menu.openorigins.homes.title");
       int hw = this.font.width(header);
@@ -685,7 +690,7 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     double angle = Math.toDegrees(Math.atan2(dy, dx));
     Entry best = null;
     double bestDiff = 361.0;
-    for (Entry e : ENTRIES) {
+    for (Entry e : this.entries) {
       double diff = Math.abs(angleDiff(angle, e.angleDeg()));
       if (diff < bestDiff) {
         bestDiff = diff;
@@ -713,6 +718,18 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
   @Override
   public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event,
       boolean doubleClick) {
+    // Empty middle: right-click opens the radial editor.
+    if (event.button() == com.openorigins.client.util.VersionCompat.mouseRight()) {
+      double dx = event.x() - this.radialX;
+      double dy = event.y() - this.radialY;
+      if (dx * dx + dy * dy <= FILL_INNER * FILL_INNER) {
+        com.openorigins.client.util.DebugLog.info("[homes] radial editor opened");
+        if (this.minecraft != null) {
+          this.minecraft.gui.setScreen(new RadialEditorScreen());
+        }
+        return true;
+      }
+    }
     if (event.button() == 0 && this.overScrollbar(event.x(), event.y())) {
       this.draggingScrollbar = true;
       this.scrollToThumb(event.x());
@@ -1016,9 +1033,12 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
 
   /** Angular span of the hovered button: halfway to its neighbours. */
   private double[] sectorBounds(Entry entry) {
-    double[] angles = new double[ENTRIES.length];
-    for (int i = 0; i < ENTRIES.length; i++) {
-      angles[i] = normDeg(ENTRIES[i].angleDeg());
+    double[] angles = new double[this.entries.length];
+    for (int i = 0; i < this.entries.length; i++) {
+      angles[i] = normDeg(this.entries[i].angleDeg());
+    }
+    if (angles.length == 0) {
+      return new double[] {0.0, 0.0};
     }
     java.util.Arrays.sort(angles);
     double self = normDeg(entry.angleDeg());
