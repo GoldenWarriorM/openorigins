@@ -78,14 +78,16 @@ public class LegacyTranslatorTest {
 
   @Test
   void keepsTheSentItemWhenThereIsNoPolymerStack() {
+    // Plain frame, exactly as the server sends it to Origins Enhanced: current
+    // registry ids and current component ids, no legacy tables involved.
     RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), access);
     buf.writeVarInt(1);
-    buf.writeVarInt(1244);   // 1.21 enchanted_book
+    buf.writeVarInt(BuiltInRegistries.ITEM.getId(net.minecraft.world.item.Items.ENCHANTED_BOOK));
     buf.writeVarInt(2);      // added components
     buf.writeVarInt(0);      // removed components
-    buf.writeVarInt(6);      // minecraft:custom_name
+    buf.writeVarInt(BuiltInRegistries.DATA_COMPONENT_TYPE.getId(DataComponents.CUSTOM_NAME));
     ComponentSerialization.STREAM_CODEC.encode(buf, Component.literal("Armored Cape"));
-    buf.writeVarInt(17);     // minecraft:custom_model_data
+    buf.writeVarInt(BuiltInRegistries.DATA_COMPONENT_TYPE.getId(DataComponents.CUSTOM_MODEL_DATA));
     DataComponents.CUSTOM_MODEL_DATA.streamCodec().encode(buf,
         new CustomModelData(List.of(3522.0F), List.of(), List.of(), List.of()));
 

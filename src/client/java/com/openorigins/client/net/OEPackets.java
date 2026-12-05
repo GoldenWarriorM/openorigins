@@ -142,7 +142,10 @@ public final class OEPackets {
           t.getClass().getSimpleName(), t.getMessage(), raw.length, hex);
       stack = ItemStack.EMPTY;
     }
-    if (target != mc.player && openorigins$loggedBareNpc.add(target.getType().getDescriptionId())) {
+    if (target != mc.player
+        && com.openorigins.client.OpenOriginsConfig.getInstance()
+            .isEnabled(com.openorigins.client.OriginFeature.DEBUG_LOGGING)
+        && openorigins$loggedBareNpc.add(target.getType().getDescriptionId())) {
       StringBuilder hex = new StringBuilder();
       for (byte b : raw) {
         hex.append(String.format("%02x", b));

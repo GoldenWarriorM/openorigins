@@ -40,6 +40,7 @@ public final class LegacyTranslator {
   private static final Map<Integer, String> COMPONENTS_262 = new HashMap<>();
   private static final Map<Integer, String> COMPONENTS_263 = new HashMap<>();
   private static final List<String> NUMBERING_NAMES = List.of("26.2", "26.3");
+  private static final List<Map<Integer, String>> NUMBERING_MAPS = List.of(COMPONENTS_262, COMPONENTS_263);
   private static final java.util.concurrent.atomic.AtomicBoolean loggedNumbering =
       new java.util.concurrent.atomic.AtomicBoolean();
   private static volatile boolean tablesLoaded;
@@ -77,39 +78,34 @@ public final class LegacyTranslator {
     ensureTables();
     byte[] raw = new byte[buf.readableBytes()];
     buf.readBytes(raw);
-    ItemStack legacy = decodeLegacy(raw, buf.registryAccess());
-    // A cosmetic always carries item_model/custom_model_data. A bare stack means the
-    // frame is not in the server's legacy numbering, so the plain client codec (what
-    // Origins Enhanced uses) has to be tried before falling back to that stand-in.
-    if (legacy == null || legacy.getComponents().isEmpty()) {
-      ItemStack modern = decodeModern(raw, buf.registryAccess());
-      if (modern != null && !modern.isEmpty() && !modern.getComponents().isEmpty()) {
-        if (loggedNumbering.compareAndSet(false, true)) {
-          com.openorigins.client.util.DebugLog.info(
-              "[OpenOrigins] backitem decoded with the client codec ({} -> {})",
-              legacy == null ? "no legacy match" : BuiltInRegistries.ITEM.getKey(legacy.getItem()),
-              BuiltInRegistries.ITEM.getKey(modern.getItem()));
-        }
-        return modern;
+    // Same read as Origins Enhanced: the plain client codec over the rest of the frame.
+    // The 1.21 item ids and the shifted component ids are only a fallback for the
+    // packets that this codec cannot consume completely.
+    ItemStack modern = decodeModern(raw, buf.registryAccess());
+    if (modern != null) {
+      if (loggedNumbering.compareAndSet(false, true)) {
+        com.openorigins.client.util.DebugLog.info(
+            "[OpenOrigins] backitem decoded with the client codec: {}",
+            BuiltInRegistries.ITEM.getKey(modern.getItem()));
       }
+      return withPolymerStack(modern, buf.registryAccess());
     }
+    ItemStack legacy = decodeLegacy(raw, buf.registryAccess());
     if (legacy == null) {
       throw new IllegalStateException("no component numbering matches this packet");
+    }
+    if (loggedNumbering.compareAndSet(false, true)) {
+      com.openorigins.client.util.DebugLog.info(
+          "[OpenOrigins] backitem decoded with the legacy tables: {}",
+          BuiltInRegistries.ITEM.getKey(legacy.getItem()));
     }
     return legacy;
   }
 
   private static ItemStack decodeLegacy(byte[] raw, RegistryAccess registries) {
-    List<Map<Integer, String>> numberings = List.of(COMPONENTS_262, COMPONENTS_263);
-    for (int i = 0; i < numberings.size(); i++) {
+    for (Map<Integer, String> numbering : NUMBERING_MAPS) {
       try {
-        ItemStack stack = decodeRaw(raw, numberings.get(i), registries);
-        if (loggedNumbering.compareAndSet(false, true)) {
-          com.openorigins.client.util.DebugLog.info(
-              "[OpenOrigins] backitem decoded with {} component numbering",
-              NUMBERING_NAMES.get(i));
-        }
-        return stack;
+        return decodeRaw(raw, numbering, registries);
       } catch (RuntimeException ignored) {
       }
     }
