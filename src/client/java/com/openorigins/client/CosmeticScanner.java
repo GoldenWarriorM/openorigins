@@ -16,16 +16,11 @@ import net.minecraft.world.item.component.CustomData;
 public final class CosmeticScanner {
   private static final org.slf4j.Logger SCAN_LOG = org.slf4j.LoggerFactory.getLogger("openorigins");
   private static final java.util.Set<Integer> loggedStands = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
-  /** Non-player mobs whose worn equipment was already dumped to the log. */
-  private static final java.util.Set<Integer> loggedMobs = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
   private static int tickCounter;
 
   public static void registerAutoScan() {
     net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT
-        .register((handler, client) -> {
-          loggedStands.clear();
-          loggedMobs.clear();
-        });
+        .register((handler, client) -> loggedStands.clear());
     net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> {
       if (client.level == null || client.player == null) return;
       if (++tickCounter % 100 != 0) return;
@@ -47,69 +42,6 @@ public final class CosmeticScanner {
         if (data != null) cmd = " cmd=" + data;
       }
       com.openorigins.client.util.DebugLog.info("[OpenOrigins autospawn] stand#{} head={}{}", stand.getId(), head.getItem(), cmd);
-    }
-    logMobEquipment(mc);
-  }
-
-  /**
-   * One-shot dump of what non-player mobs (server NPCs) actually wear: several
-   * custom items are only placeholders on the wire, so the worn stack has to be
-   * seen before a render fix is possible.
-   */
-  private static void logMobEquipment(net.minecraft.client.Minecraft mc) {
-    if (mc.level == null || mc.player == null) {
-      return;
-    }
-    for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
-      if (!(e instanceof net.minecraft.world.entity.LivingEntity living)) {
-        continue;
-      }
-      if (living instanceof net.minecraft.world.entity.player.Player) {
-        continue;
-      }
-      if (mc.player.distanceToSqr(living) > 32.0 * 32.0) {
-        continue;
-      }
-      if (!loggedMobs.add(living.getId())) {
-        continue;
-      }
-      StringBuilder sb = new StringBuilder();
-      for (net.minecraft.world.entity.EquipmentSlot slot : SLOTS) {
-        net.minecraft.world.item.ItemStack s = living.getItemBySlot(slot);
-        if (s.isEmpty()) {
-          continue;
-        }
-        if (sb.length() > 0) {
-          sb.append(" | ");
-        }
-        sb.append(slot.getName()).append('=')
-            .append(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()));
-        sb.append(" name='").append(s.getHoverName().getString()).append('\'');
-        net.minecraft.resources.Identifier model =
-            s.get(net.minecraft.core.component.DataComponents.ITEM_MODEL);
-        if (model != null) {
-          sb.append(" model=").append(model);
-        }
-        net.minecraft.world.item.component.CustomModelData cmd =
-            s.get(net.minecraft.core.component.DataComponents.CUSTOM_MODEL_DATA);
-        if (cmd != null) {
-          sb.append(" cmd=").append(cmd);
-        }
-        net.minecraft.world.item.component.CustomData data =
-            s.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
-        if (data != null) {
-          CompoundTag tag = data.copyTag();
-          sb.append(" keys=").append(tag.keySet());
-          net.minecraft.nbt.CompoundTag values =
-              tag.getCompoundOrEmpty("PublicBukkitValues");
-          if (!values.isEmpty()) {
-            sb.append(" bukkit=").append(values.keySet());
-          }
-        }
-      }
-      com.openorigins.client.util.DebugLog.info("[OpenOrigins npc] {}#{} {}",
-          net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(living.getType()),
-          living.getId(), sb);
     }
   }
 
