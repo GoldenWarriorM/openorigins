@@ -39,10 +39,9 @@ public abstract class AvatarBackItemMixin {
   @Inject(method = "extractRenderState", at = @At("TAIL"), require = 0)
   private void openorigins$extractBackItem(LivingEntity entity, LivingEntityRenderState state,
       float partialTick, CallbackInfo ci) {
-    // Players only: Mannequin extends Avatar, so an Avatar check also matched the
-    // server NPCs and drew their back-slot stand-in item over the real model.
-    if (!(entity instanceof net.minecraft.world.entity.player.Player avatar)
-        || !(state instanceof AvatarRenderState avatarState)) {
+    // Avatars cover players and the server's mannequin NPCs. The server sends
+    // back-item packets for both, so both have to draw their cosmetic.
+    if (!(entity instanceof Avatar avatar) || !(state instanceof AvatarRenderState avatarState)) {
       return;
     }
     BackItemHolder holder = (BackItemHolder) avatarState;
@@ -56,9 +55,20 @@ public abstract class AvatarBackItemMixin {
       holder.openorigins$setBackItem(null);
       return;
     }
+    if (!(avatar instanceof net.minecraft.world.entity.player.Player)
+        && OpenOriginsConfig.getInstance().isEnabled(OriginFeature.DEBUG_LOGGING)
+        && openorigins$loggedNpcs.add(avatar.getId())) {
+      com.openorigins.client.util.DebugLog.info("[OpenOrigins] npc backitem {}#{} item={} name={}",
+          avatar.getType().toShortString(), avatar.getId(),
+          net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()),
+          stack.getHoverName().getString());
+    }
     ItemStackRenderState itemState = new ItemStackRenderState();
     Minecraft.getInstance().getItemModelResolver()
         .updateForLiving(itemState, stack, ItemDisplayContext.HEAD, avatar);
     holder.openorigins$setBackItem(itemState);
   }
+
+  private static final java.util.Set<Integer> openorigins$loggedNpcs =
+      java.util.concurrent.ConcurrentHashMap.newKeySet();
 }
