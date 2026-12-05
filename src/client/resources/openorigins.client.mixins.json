@@ -7,7 +7,9 @@
     "ArmorStandRenderMixin",
     "AvatarBackItemMixin",
     "AvatarStateMixin",
+    "AutoCompletionMixin",
     "BackSwagSlotMixin",
+    "ChatScreenAccessor",
     "CommandSuggestionsMixin",
     "ContainerLoreMixin",
     "ContainerSyncMixin",
@@ -47,7 +49,9 @@
     "MoaFacingFixMixin",
     "EquipSwapMixin",
     "StrictRecipeMatchMixin",
-    "KeyStateGuardMixin"
+    "KeyStateGuardMixin",
+    "SocialMenuFilterScreenMixin",
+    "SocialMenuFilterListMixin"
   ],
   "injectors": {
     "defaultRequire": 1

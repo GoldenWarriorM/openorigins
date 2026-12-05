@@ -24,6 +24,8 @@ public enum OriginFeature {
   MOA_FACING_FIX(FeatureCategory.FIXES, "Moa Facing Fix"),
   BREAK_SYNC(FeatureCategory.EXPERIMENTAL, false, "Break Sync", true),
   STRICT_RECIPE_MATCH(FeatureCategory.NETWORK_FIXES, "Strict Recipe Match"),
+  SOCIAL_MENU_FILTER(FeatureCategory.UI, "Social Menu Filter"),
+  AUTO_COMPLETION_ENHANCEMENTS(FeatureCategory.UI, "Auto Completion Enhancements"),
   OA_EMOJI_PICKER(FeatureCategory.UI, false, "Server Emoji", true);
 
   private final FeatureCategory category;
