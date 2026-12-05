@@ -30,11 +30,10 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
       int rgb) {}
 
   /** Hue of each entry: the hover fill is tinted with the colour of the
-   *  teleport it belongs to. A {@code null} command is not a teleport: the ring
-   *  can also open a client screen. */
+   *  teleport it belongs to. */
   private static final Entry[] ENTRIES = {
-      new Entry("menu.openorigins.teleport.listings", null, 180.0,
-          "textures/custom_ui/transport_menu/button_auction.png", 0, 0xFFC61A),
+      new Entry("menu.openorigins.teleport.auction", "ah", 180.0,
+          "textures/custom_ui/dialogue/auctioneer.png", 0, 0xFFC61A),
       new Entry("menu.openorigins.teleport.realm", "realm tp", 115.0,
           "textures/custom_ui/transport_menu/button_homes.png", 16, 0xA972FF),
       new Entry("menu.openorigins.teleport.spawn", "spawn", 65.0,
@@ -632,10 +631,6 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
   private void activate(String command, String source) {
     if (this.minecraft == null || this.minecraft.player == null) {
       this.onClose();
-      return;
-    }
-    if (command == null) {
-      this.minecraft.gui.setScreen(new AuctionListingsScreen());
       return;
     }
     if (!CommandDebounce.accept(command)) {

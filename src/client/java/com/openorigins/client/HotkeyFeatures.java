@@ -15,7 +15,6 @@ public final class HotkeyFeatures {
   private static KeyMapping configKey;
   private static KeyMapping scanKey;
   private static KeyMapping teleportMenuKey;
-  private static KeyMapping listingsKey;
   private static KeyMapping badgerHudKey;
   private static KeyMapping auctionHouseKey;
   private static KeyMapping auctionDbKey;
@@ -164,8 +163,6 @@ public final class HotkeyFeatures {
     teleportMenuKey = KeyMappingHelper.registerKeyMapping(
         new KeyMapping("key.openorigins.teleport_menu",
             com.openorigins.client.util.VersionCompat.inputCode("KEY_B"), category));
-    listingsKey = KeyMappingHelper.registerKeyMapping(
-        new KeyMapping("key.openorigins.listings", InputConstants.UNKNOWN.getValue(), category));
     badgerHudKey = KeyMappingHelper.registerKeyMapping(
         new KeyMapping("key.openorigins.badger_hud", InputConstants.UNKNOWN.getValue(), category));
     auctionHouseKey = KeyMappingHelper.registerKeyMapping(
@@ -285,11 +282,6 @@ public final class HotkeyFeatures {
       while (auctionDbKey.consumeClick()) {
         if (client.gui.screen() == null) {
           client.gui.setScreen(new com.openorigins.client.screen.AuctionDbScreen());
-        }
-      }
-      while (listingsKey.consumeClick()) {
-        if (client.gui.screen() == null) {
-          client.gui.setScreen(new com.openorigins.client.screen.AuctionListingsScreen());
         }
       }
     });

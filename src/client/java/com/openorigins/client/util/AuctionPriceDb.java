@@ -399,23 +399,6 @@ public final class AuctionPriceDb {
   }
 
   /** Styled display name, or null when unknown. */
-  /** One live lot: still running when the menu is opened later. */
-  public record Listing(String key, String name, double unit, int count, String seller, long endsAt) {}
-
-  /** Every tracked lot whose end time has not passed yet. */
-  public static synchronized List<Listing> activeListings() {
-    long now = System.currentTimeMillis();
-    List<Listing> out = new ArrayList<>();
-    for (Entry e : ITEMS.values()) {
-      for (Sample s : e.samples) {
-        if (s.endsAt() > now) {
-          out.add(new Listing(e.key, e.name, s.unit(), s.count(), s.seller(), s.endsAt()));
-        }
-      }
-    }
-    return out;
-  }
-
   public static Component styledName(String key) {
     Entry e = key == null ? null : ITEMS.get(key);
     return e == null ? null : e.styledName;
