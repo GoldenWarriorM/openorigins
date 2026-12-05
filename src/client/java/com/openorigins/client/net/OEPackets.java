@@ -142,16 +142,21 @@ public final class OEPackets {
           t.getClass().getSimpleName(), t.getMessage(), raw.length, hex);
       stack = ItemStack.EMPTY;
     }
-    if (target != mc.player && stack.getComponents().isEmpty()
-        && openorigins$loggedBareNpc.add(target.getType().toString())) {
+    if (target != mc.player && openorigins$loggedBareNpc.add(target.getType().getDescriptionId())) {
       StringBuilder hex = new StringBuilder();
       for (byte b : raw) {
         hex.append(String.format("%02x", b));
       }
+      StringBuilder keys = new StringBuilder();
+      for (net.minecraft.core.component.DataComponentType<?> type : stack.getComponents().keySet()) {
+        keys.append(net.minecraft.core.registries.BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(type))
+            .append('=').append(stack.get(type)).append(' ');
+      }
       com.openorigins.client.util.DebugLog.warn(
-          "[OpenOrigins] bare backitem {} for {}: {} bytes {}",
+          "[OpenOrigins] npc backitem {}#{} item={} components=[{}] {} bytes {}",
+          target.getType().toShortString(), entityId,
           net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()),
-          target.getType().toShortString(), raw.length, hex);
+          keys, raw.length, hex);
     }
     EntityData.setBackItem(entityId, stack.isEmpty() ? null : stack);
     if (!loggedBackItem) {
