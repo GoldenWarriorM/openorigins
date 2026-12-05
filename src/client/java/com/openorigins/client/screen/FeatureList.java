@@ -482,6 +482,12 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
             () -> OpenOriginsConfig.getInstance().getHomeCapacity(),
             v -> OpenOriginsConfig.getInstance().setHomeCapacity(v), 5,
             com.openorigins.client.util.HomeLayout.STEPS));
+        out.add(new ToggleRow(this, "config.openorigins.homes_fit",
+            "config.openorigins.homes_fit_hint",
+            () -> OpenOriginsConfig.getInstance().isHomeFitIcons(),
+            () -> OpenOriginsConfig.getInstance().setHomeFitIcons(
+                !OpenOriginsConfig.getInstance().isHomeFitIcons()),
+            true, v -> OpenOriginsConfig.getInstance().setHomeFitIcons(v)));
         out.add(new StepperRow(this, "config.openorigins.command_gap",
             "config.openorigins.command_gap_hint", 0, 5000,
             () -> OpenOriginsConfig.getInstance().getCommandGapMs(),

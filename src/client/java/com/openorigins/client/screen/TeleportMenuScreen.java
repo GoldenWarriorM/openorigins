@@ -331,9 +331,10 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     // The shape comes first: on a short window the cells shrink so that the
     // rows still fit. Only when even the smallest cell is too tall does the
     // grid wrap into more (then sideways scrolling) columns.
+    boolean fitIcons = com.openorigins.client.OpenOriginsConfig.getInstance().isHomeFitIcons();
     int icon = HOME_ICON;
     int cellH = icon + HOME_LABEL_H + HOME_GAP;
-    while (icon > MIN_CELL && (this.height - PANEL_V_MARGIN) / cellH < rows) {
+    while (fitIcons && icon > MIN_CELL && (this.height - PANEL_V_MARGIN) / cellH < rows) {
       icon -= 4;
       cellH = icon + HOME_LABEL_H + HOME_GAP;
     }

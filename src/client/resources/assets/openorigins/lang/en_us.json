@@ -19,6 +19,8 @@
   "config.openorigins.pause_config_button": "Pause config button",
   "config.openorigins.pause_config_button_hint": "Config icon in the pause menu",
   "config.openorigins.max_slots": "Max home slots",
+  "config.openorigins.homes_fit": "Fit icons",
+  "config.openorigins.homes_fit_hint": "Shrink home icons so the 5/6/12/15/18/21 grid keeps its shape; off keeps full size and scrolls the extra columns",
   "config.openorigins.radial_fill": "Radial fill",
   "config.openorigins.radial_fill_hint": "Hovered sector of the teleport menu. Off removes it together with its clicks.",
   "config.openorigins.command_gap": "Command gap (ms)",

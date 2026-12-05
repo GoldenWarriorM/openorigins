@@ -34,6 +34,8 @@ public final class OpenOriginsConfig {
   private int badgerHudDX = 4;
   private int badgerHudDY = 4;
   private int homeCapacity = 5;
+  /** Shrink home icons so the grid shape fits the window (off: scroll instead). */
+  private boolean homeFitIcons = true;
   private int extrapMs = 150;
   private String extrapTypes = "";
   private String extrapItems = "";
@@ -130,6 +132,10 @@ public final class OpenOriginsConfig {
         } catch (NumberFormatException ignored) {
         }
       }
+      String fit = props.getProperty("homes.fit.icons");
+      if (fit != null) {
+        homeFitIcons = Boolean.parseBoolean(fit.trim());
+      }
       String exms = props.getProperty("extrap.ms");
       if (exms != null) {
         try {
@@ -218,6 +224,7 @@ public final class OpenOriginsConfig {
     props.setProperty("badger.hud.visible", Boolean.toString(badgerHudVisible));
     props.setProperty("badger.hud.backdrop", Boolean.toString(badgerHudBackdrop));
     props.setProperty("homes.capacity", Integer.toString(homeCapacity));
+    props.setProperty("homes.fit.icons", Boolean.toString(homeFitIcons));
     props.setProperty("extrap.ms", Integer.toString(extrapMs));
     props.setProperty("extrap.types", extrapTypes);
     props.setProperty("extrap.items", extrapItems);
@@ -368,6 +375,11 @@ public final class OpenOriginsConfig {
     save();
   }
   public int getHomeCapacity() { return homeCapacity; }
+  public boolean isHomeFitIcons() { return homeFitIcons; }
+  public void setHomeFitIcons(boolean v) {
+    homeFitIcons = v;
+    save();
+  }
   public float getAllayArmsShiftTexels() { return allayArmsShiftTexels; }
   public com.mojang.blaze3d.platform.InputConstants.Key getScanKey() {
     if (scanKeyType == 1) {
@@ -416,6 +428,7 @@ public final class OpenOriginsConfig {
     return discordClientId.isEmpty()
         && badgerHudCorner == HudCorner.TOP_LEFT
         && homeCapacity == 5
+        && homeFitIcons
         && extrapMs == 150
         && badgerHudVisible
         && allayArmsShiftTexels == 12.0f
@@ -505,6 +518,7 @@ public final class OpenOriginsConfig {
     badgerHudDX = 4;
     badgerHudDY = 4;
     homeCapacity = 5;
+    homeFitIcons = true;
     extrapMs = 150;
     badgerHudVisible = true;
     badgerHudBackdrop = true;
