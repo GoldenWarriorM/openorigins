@@ -55,6 +55,10 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
   /** Clearance kept between the radial ring and the homes panel. */
   private static final int RING_CLEARANCE = 34;
   private static final int SCROLLBAR_H = 6;
+  /** Smallest home cell; below it the grid wraps instead of shrinking further. */
+  private static final int MIN_CELL = 24;
+  /** Vertical room kept for the header title and the bottom margin. */
+  private static final int PANEL_V_MARGIN = 28;
   /** Inner edge of the fill, outside the centre: a sector spans up to ninety
    *  degrees here, so a wedge reaching the middle converges to a point and
    *  reads as a diamond. A band that starts away from the centre keeps the
@@ -105,6 +109,9 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
   /** Width of the visible grid window; the columns beyond it scroll. */
   private int panelViewW;
   private int visibleCols;
+  /** Cell size and row pitch after the shrink-to-fit pass. */
+  private int homeCell = HOME_ICON;
+  private int panelCellH = HOME_ICON + HOME_LABEL_H + HOME_GAP;
   /** First visible column, and how far it can scroll. */
   private int scrollCol;
   private int scrollMax;
@@ -318,23 +325,34 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
       }
     }
     ServerPackIcons.get(HomeInfoCache.PLUS_ICON).ifPresent(li -> icons.put("\0plus", li));
-    int cellW = HOME_ICON + HOME_GAP;
-    int cellH = HOME_ICON + HOME_LABEL_H + HOME_GAP;
     int slots = cells.size();
-    this.panelRows = com.openorigins.client.util.HomeLayout.rows(slots);
-    this.panelCols = com.openorigins.client.util.HomeLayout.cols(slots);
-    // Tall shapes (7 rows) do not fit a short window: keep the slots readable
-    // by wrapping into more, narrower columns, which then scroll sideways.
-    int maxRows = Math.max(1, (this.height - 96 + HOME_GAP) / cellH);
-    if (this.panelRows > maxRows) {
-      this.panelRows = maxRows;
-      this.panelCols = Math.max(1, (slots + maxRows - 1) / maxRows);
+    int rows = com.openorigins.client.util.HomeLayout.rows(slots);
+    int cols = com.openorigins.client.util.HomeLayout.cols(slots);
+    // The shape comes first: on a short window the cells shrink so that the
+    // rows still fit. Only when even the smallest cell is too tall does the
+    // grid wrap into more (then sideways scrolling) columns.
+    int icon = HOME_ICON;
+    int cellH = icon + HOME_LABEL_H + HOME_GAP;
+    while (icon > MIN_CELL && (this.height - PANEL_V_MARGIN) / cellH < rows) {
+      icon -= 4;
+      cellH = icon + HOME_LABEL_H + HOME_GAP;
     }
+    int maxRows = Math.max(1, (this.height - PANEL_V_MARGIN) / cellH);
+    if (rows > maxRows) {
+      rows = maxRows;
+      cols = Math.max(1, (slots + rows - 1) / rows);
+    }
+    this.panelRows = rows;
+    this.panelCols = cols;
+    this.homeCell = icon;
+    this.panelCellH = cellH;
+    int cellW = icon + HOME_GAP;
     this.visibleCols = Math.max(1, Math.min(this.panelCols, this.panelBudgetWidth() / cellW));
     this.panelViewW = this.visibleCols * cellW - HOME_GAP;
-    int panelH = this.panelRows * cellH - HOME_GAP;
+    int panelH = rows * cellH - HOME_GAP;
     this.panelX = this.width - this.panelViewW - PANEL_MARGIN;
-    this.panelY = Math.max(48, (this.height - panelH) / 2);
+    this.panelY = Math.max(24,
+        Math.min((this.height - panelH) / 2, this.height - panelH - 12));
     this.panelCount = slots;
     this.scrollMax = Math.max(0, this.panelCols - this.visibleCols);
     com.openorigins.client.util.DebugLog.info("[homes] teleport cells: {}",
@@ -349,10 +367,10 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
       if (!cell.plus()) {
         String name = cell.label();
         String cmd = cell.command();
-        widget = makeHomeCell(this.minecraft, this.panelX, y, HOME_ICON, name,
+        widget = makeHomeCell(this.minecraft, this.panelX, y, this.homeCell, name,
             () -> teleportHome(cmd), () -> deleteHome(cmd));
       } else {
-        widget = makePlusCell(this.panelX, y, HOME_ICON, () -> {
+        widget = makePlusCell(this.panelX, y, this.homeCell, () -> {
           if (this.minecraft != null) {
             SetHomeScreen.returnTo = TeleportMenuScreen::new;
             this.minecraft.gui.setScreen(new SetHomeScreen());
@@ -367,7 +385,7 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
 
   /** Places the cells for the current scroll; off-window columns are hidden. */
   private void layoutHomeCells() {
-    int cellW = HOME_ICON + HOME_GAP;
+    int cellW = this.homeCell + HOME_GAP;
     for (PlacedCell p : this.homeCells) {
       int offset = p.col() - this.scrollCol;
       p.widget().setX(this.panelX + offset * cellW);
@@ -385,7 +403,7 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
 
   /** Bottom edge of the grid, where the horizontal scrollbar sits. */
   private int scrollbarY() {
-    return this.panelY + this.panelRows * (HOME_ICON + HOME_LABEL_H + HOME_GAP) - HOME_GAP + 6;
+    return this.panelY + this.panelRows * this.panelCellH - HOME_GAP + 6;
   }
 
   /** Thumb width: the share of the grid the window shows. */
