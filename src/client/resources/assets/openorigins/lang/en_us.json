@@ -122,6 +122,7 @@
   "feature.openorigins.scoreboard_desync_fix.desc": "Tolerates stale scoreboard team packets instead of disconnecting.",
   "feature.openorigins.registry_desync_fix.desc": "Tolerates duplicate registry entries from the server instead of disconnecting.",
   "feature.openorigins.badger_task_hud.desc": "Shows the active badger task requirements on the HUD.",
+  "feature.openorigins.gesture_compatibility.desc": "Draws server gestures as native skinned body parts (shader friendly) and keeps WASD walking working during them.",
   "feature.openorigins.social_menu_filter.desc": "Hides emoji entries and NPC pseudo-players from the social interactions menu.",
   "feature.openorigins.auto_completion_enhancements.desc": "Completes @mentions and only offers emoji names after a colon.",
   "feature.openorigins.oa_emoji_picker.desc": "Chat emoji grid backed by config/openorigins/emoji.json (OriginAddons-style).",

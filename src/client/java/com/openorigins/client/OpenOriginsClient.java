@@ -27,6 +27,7 @@ public class OpenOriginsClient implements ClientModInitializer {
     com.openorigins.client.util.CosmeticCatalogCache.load();
     com.openorigins.client.util.AuctionPriceDb.load();
     com.openorigins.client.util.HelmetCosmeticTracker.loadHelmet();
+    com.openorigins.client.gesture.GestureModels.registerLayers();
     OENetwork.setup();
     OriginStateTracker.INSTANCE.setup();
     RemoteRegistry.get().fetchAsync();
