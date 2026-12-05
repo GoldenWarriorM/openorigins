@@ -15,10 +15,7 @@ public final class HotkeyFeatures {
   private static KeyMapping configKey;
   private static KeyMapping scanKey;
   private static KeyMapping teleportMenuKey;
-  private static KeyMapping blueBalloonKey;
-  private static KeyMapping greenBalloonKey;
-  private static KeyMapping yellowBalloonKey;
-  private static KeyMapping redBalloonKey;
+  private static KeyMapping listingsKey;
   private static KeyMapping badgerHudKey;
   private static KeyMapping auctionHouseKey;
   private static KeyMapping auctionDbKey;
@@ -167,14 +164,8 @@ public final class HotkeyFeatures {
     teleportMenuKey = KeyMappingHelper.registerKeyMapping(
         new KeyMapping("key.openorigins.teleport_menu",
             com.openorigins.client.util.VersionCompat.inputCode("KEY_B"), category));
-    blueBalloonKey = KeyMappingHelper.registerKeyMapping(
-        new KeyMapping("key.openorigins.balloon_blue", InputConstants.UNKNOWN.getValue(), category));
-    greenBalloonKey = KeyMappingHelper.registerKeyMapping(
-        new KeyMapping("key.openorigins.balloon_green", InputConstants.UNKNOWN.getValue(), category));
-    yellowBalloonKey = KeyMappingHelper.registerKeyMapping(
-        new KeyMapping("key.openorigins.balloon_yellow", InputConstants.UNKNOWN.getValue(), category));
-    redBalloonKey = KeyMappingHelper.registerKeyMapping(
-        new KeyMapping("key.openorigins.balloon_red", InputConstants.UNKNOWN.getValue(), category));
+    listingsKey = KeyMappingHelper.registerKeyMapping(
+        new KeyMapping("key.openorigins.listings", InputConstants.UNKNOWN.getValue(), category));
     badgerHudKey = KeyMappingHelper.registerKeyMapping(
         new KeyMapping("key.openorigins.badger_hud", InputConstants.UNKNOWN.getValue(), category));
     auctionHouseKey = KeyMappingHelper.registerKeyMapping(
@@ -296,28 +287,9 @@ public final class HotkeyFeatures {
           client.gui.setScreen(new com.openorigins.client.screen.AuctionDbScreen());
         }
       }
-      while (blueBalloonKey.consumeClick()) {
-        if (com.openorigins.client.util.CommandDebounce.accept("balloon blue-balloon")) {
-          client.player.connection.sendCommand("balloon blue-balloon");
-          com.openorigins.client.util.OutboxStats.record("key /balloon blue-balloon");
-        }
-      }
-      while (greenBalloonKey.consumeClick()) {
-        if (com.openorigins.client.util.CommandDebounce.accept("balloon green-balloon")) {
-          client.player.connection.sendCommand("balloon green-balloon");
-          com.openorigins.client.util.OutboxStats.record("key /balloon green-balloon");
-        }
-      }
-      while (yellowBalloonKey.consumeClick()) {
-        if (com.openorigins.client.util.CommandDebounce.accept("balloon yellow-balloon")) {
-          client.player.connection.sendCommand("balloon yellow-balloon");
-          com.openorigins.client.util.OutboxStats.record("key /balloon yellow-balloon");
-        }
-      }
-      while (redBalloonKey.consumeClick()) {
-        if (com.openorigins.client.util.CommandDebounce.accept("balloon red-balloon")) {
-          client.player.connection.sendCommand("balloon red-balloon");
-          com.openorigins.client.util.OutboxStats.record("key /balloon red-balloon");
+      while (listingsKey.consumeClick()) {
+        if (client.gui.screen() == null) {
+          client.gui.setScreen(new com.openorigins.client.screen.AuctionListingsScreen());
         }
       }
     });
