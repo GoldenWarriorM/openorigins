@@ -244,6 +244,10 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
   @Override
   public void tick() {
     super.tick();
+    // Release can be missed on some inputs; the button state is the truth.
+    if (this.draggingScrollbar && !this.leftDown()) {
+      this.draggingScrollbar = false;
+    }
     // The panel stays open while the press waits: the bottom line tells the
     // player what is happening, and closing happens only once it is sent.
     if (this.pendingTeleport != null
@@ -687,6 +691,9 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     if (event.button() == 0 && this.overScrollbar(event.x(), event.y())) {
       this.draggingScrollbar = true;
       this.scrollToThumb(event.x());
+      com.openorigins.client.util.DebugLog.info(
+          "[homes] scrollbar press x={} page={}/{} barY={} w={}", (int) event.x(),
+          this.page + 1, this.pages, this.scrollbarY(), this.panelViewW);
       return true;
     }
     if (event.button() == 0) {
@@ -713,6 +720,28 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
       return true;
     }
     return super.mouseDragged(event, dragX, dragY);
+  }
+
+  /**
+   * Drags the thumb through plain movement as well: mouseDragged is only
+   * dispatched while the button state looks held, and that has proven
+   * unreliable for this screen. mouseMoved always fires.
+   */
+  @Override
+  public void mouseMoved(double mx, double my) {
+    if (this.draggingScrollbar) {
+      if (this.leftDown()) {
+        this.scrollToThumb(mx);
+      } else {
+        this.draggingScrollbar = false;
+      }
+    }
+    super.mouseMoved(mx, my);
+  }
+
+  private boolean leftDown() {
+    Minecraft mc = Minecraft.getInstance();
+    return mc != null && mc.mouseHandler != null && mc.mouseHandler.isLeftPressed();
   }
 
   @Override
