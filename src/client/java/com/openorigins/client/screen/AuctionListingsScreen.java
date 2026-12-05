@@ -1,8 +1,8 @@
 package com.openorigins.client.screen;
 
+import com.openorigins.client.util.AhCapture;
 import com.openorigins.client.util.AuctionPriceDb;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
@@ -12,36 +12,20 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
 
 /**
- * Live auction lots gathered while browsing /ah. Unlike the price database this
- * is a flat board of individual listings: what is on sale, for how much and how
- * long it is still running.
+ * Native view of the server's "My Auctions" screen: the same rows, prices and
+ * state, without the inventory behind it. A click on a row forwards the vanilla
+ * container click for that slot, so collecting works like in the real menu.
  */
 public final class AuctionListingsScreen extends Screen {
-  private enum Sort {
-    ENDING("menu.openorigins.ahlistings.sort_ending"),
-    CHEAP("menu.openorigins.ahlistings.sort_cheap"),
-    PRICEY("menu.openorigins.ahlistings.sort_pricey");
-
-    final String labelKey;
-
-    Sort(String labelKey) {
-      this.labelKey = labelKey;
-    }
-
-    Sort next() {
-      return values()[(ordinal() + 1) % values().length];
-    }
-  }
-
   private static final int PAD = 4;
+
   private EditBox search;
-  private Button sortButton;
-  private ListingList list;
+  private LotList list;
   private String query = "";
-  private Sort sort = Sort.ENDING;
+  @org.jetbrains.annotations.Nullable
+  private Component hint;
 
   public AuctionListingsScreen() {
     super(Component.translatable("menu.openorigins.ahlistings.title"));
@@ -61,18 +45,11 @@ public final class AuctionListingsScreen extends Screen {
     this.addRenderableWidget(this.search);
     this.setInitialFocus(this.search);
 
-    this.sortButton = Button.builder(Component.translatable(this.sort.labelKey), button -> {
-      this.sort = this.sort.next();
-      this.sortButton.setMessage(Component.translatable(this.sort.labelKey));
-      refresh();
-    }).bounds(PAD + 186, top, 150, 20).build();
-    this.addRenderableWidget(this.sortButton);
-
     this.addRenderableWidget(Button.builder(
         Component.translatable("menu.openorigins.ahlistings.refresh"), button -> refresh())
-        .bounds(PAD + 342, top, 70, 20).build());
+        .bounds(PAD + 186, top, 70, 20).build());
 
-    this.list = new ListingList(this.minecraft, this.width - PAD * 2, this.height - top - 30,
+    this.list = new LotList(this.minecraft, this.width - PAD * 2, this.height - top - 34,
         top + 24, 22);
     this.list.setX(PAD);
     this.addRenderableWidget(this.list);
@@ -83,20 +60,31 @@ public final class AuctionListingsScreen extends Screen {
     if (this.list == null) {
       return;
     }
-    String needle = this.query.strip().toLowerCase(Locale.ROOT);
-    List<AuctionPriceDb.Listing> rows = new ArrayList<>();
-    for (AuctionPriceDb.Listing listing : AuctionPriceDb.activeListings()) {
-      if (needle.isEmpty() || listing.name().toLowerCase(Locale.ROOT).contains(needle)) {
-        rows.add(listing);
+    AhCapture.MenuView view = AhCapture.myAuctions();
+    List<AuctionListingsScreen.Row> rows = new ArrayList<>();
+    if (view != null) {
+      String needle = this.query.strip().toLowerCase(Locale.ROOT);
+      for (AhCapture.Lot lot : view.lots()) {
+        if (needle.isEmpty() || lot.name().toLowerCase(Locale.ROOT).contains(needle)) {
+          rows.add(new Row(lot, view.containerId()));
+        }
       }
     }
-    Comparator<AuctionPriceDb.Listing> order = switch (this.sort) {
-      case ENDING -> Comparator.comparingLong(AuctionPriceDb.Listing::endsAt);
-      case CHEAP -> Comparator.comparingDouble(AuctionPriceDb.Listing::unit);
-      case PRICEY -> Comparator.comparingDouble(AuctionPriceDb.Listing::unit).reversed();
-    };
-    rows.sort(order.thenComparing(AuctionPriceDb.Listing::name));
-    this.list.replaceEntries(rows.stream().map(row -> new ListingRow(row)).toList());
+    this.list.replaceEntries(rows);
+    this.hint = rows.isEmpty()
+        ? (view == null
+            ? Component.translatable("menu.openorigins.ahlistings.empty")
+            : Component.translatable("menu.openorigins.ahlistings.nomatch"))
+        : null;
+  }
+
+  @Override
+  public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+      float partialTick) {
+    super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    if (this.hint != null && this.list != null) {
+      graphics.text(this.font, this.hint, PAD + 2, this.list.getY() + 3, 0xFFAAAAAA);
+    }
   }
 
   @Override
@@ -110,11 +98,10 @@ public final class AuctionListingsScreen extends Screen {
     return false;
   }
 
-  /** "2d 4h", "17m": coarse remainder, enough to judge a lot. */
-  static String timeLeft(long endsAt) {
+  private static String timeLeft(long endsAt) {
     long ms = endsAt - System.currentTimeMillis();
     if (ms <= 0) {
-      return "-";
+      return null;
     }
     long minutes = ms / 60000L;
     long days = minutes / (60 * 24);
@@ -128,8 +115,29 @@ public final class AuctionListingsScreen extends Screen {
     return Math.max(1, minutes) + "m";
   }
 
-  private static final class ListingList extends ObjectSelectionList<ListingRow> {
-    ListingList(Minecraft mc, int width, int height, int y, int itemHeight) {
+  /** Stand-in text: no capture yet, or the search matched nothing. */
+  private static final class HintRow extends ObjectSelectionList.Entry<HintRow> {
+    private final Component text;
+
+    HintRow(Component text) {
+      this.text = text;
+    }
+
+    @Override
+    public Component getNarration() {
+      return this.text;
+    }
+
+    @Override
+    public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+        boolean hovered, float partialTick) {
+      graphics.text(Minecraft.getInstance().font, this.text, this.getContentX() + 2,
+          this.getContentY() + 3, 0xFFAAAAAA);
+    }
+  }
+
+  private static final class LotList extends ObjectSelectionList<Row> {
+    LotList(Minecraft mc, int width, int height, int y, int itemHeight) {
       super(mc, width, height, y, itemHeight);
     }
 
@@ -149,16 +157,43 @@ public final class AuctionListingsScreen extends Screen {
     }
   }
 
-  private static final class ListingRow extends ObjectSelectionList.Entry<ListingRow> {
-    private final AuctionPriceDb.Listing listing;
+  private static final class Row extends ObjectSelectionList.Entry<Row> {
+    private final AhCapture.Lot lot;
+    private final int containerId;
 
-    ListingRow(AuctionPriceDb.Listing listing) {
-      this.listing = listing;
+    Row(AhCapture.Lot lot, int containerId) {
+      this.lot = lot;
+      this.containerId = containerId;
     }
 
     @Override
     public Component getNarration() {
-      return Component.literal(this.listing.name());
+      return Component.literal(this.lot.name());
+    }
+
+    @Override
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event,
+        boolean doubleClick) {
+      if (event.button() != com.openorigins.client.util.VersionCompat.mouseLeft()) {
+        return false;
+      }
+      Minecraft mc = Minecraft.getInstance();
+      if (mc.player == null || mc.gameMode == null) {
+        return false;
+      }
+      // Same container still open: forward the click, exactly like the real slot.
+      if (mc.player.containerMenu != null
+          && mc.player.containerMenu.containerId == this.containerId) {
+        mc.gameMode.handleContainerInput(this.containerId, this.lot.slot(), 0,
+            net.minecraft.world.inventory.ContainerInput.PICKUP, mc.player);
+        return true;
+      }
+      // Otherwise bring the real menu back so the click can land.
+      mc.player.connection.sendCommand("auction");
+      if (mc.gui.screen() != null) {
+        mc.gui.setScreen(null);
+      }
+      return true;
     }
 
     @Override
@@ -167,28 +202,35 @@ public final class AuctionListingsScreen extends Screen {
       Minecraft mc = Minecraft.getInstance();
       int x = this.getContentX();
       int y = this.getContentY();
-      ItemStack icon = AuctionPriceDb.iconFor(this.listing.key());
-      if (icon != null && !icon.isEmpty()) {
-        graphics.item(icon, x, y + 3);
+      if (!this.lot.icon().isEmpty()) {
+        graphics.item(this.lot.icon(), x, y + 3);
       }
-      Component name = AuctionPriceDb.styledName(this.listing.key());
-      graphics.text(mc.font, name != null ? name : Component.literal(this.listing.name()),
-          x + 20, y + 3, 0xFFFFFFFF);
+      graphics.text(mc.font, this.lot.name(), x + 22, y + 3, 0xFFFFFFFF);
 
-      String price = AuctionPriceDb.format(this.listing.unit() * this.listing.count());
-      String unit = AuctionPriceDb.format(this.listing.unit());
       int right = this.getContentX() + this.getContentWidth() - 4;
       int left = right;
-      String left3 = timeLeft(this.listing.endsAt());
-      left -= mc.font.width(left3) + 10;
-      graphics.text(mc.font, left3, left, y + 3, 0xFFFFD86B);
-      String seller = AuctionPriceDb.sellerNick(this.listing.seller());
-      left -= mc.font.width(seller) + 12;
-      graphics.text(mc.font, seller, left, y + 3, 0xFFAAAAAA);
-      String stack = this.listing.count() > 1
-          ? "x" + this.listing.count() + "  " + price + " (" + unit + " ea)"
-          : price;
-      graphics.text(mc.font, stack, left - mc.font.width(stack) - 12, y + 3, 0xFF7CFC9B);
+      String state = timeLeft(this.lot.endsAt());
+      if (state == null) {
+        state = this.lot.status() == null ? "" : this.lot.status();
+      }
+      if (!state.isEmpty()) {
+        left -= mc.font.width(state) + 10;
+        graphics.text(mc.font, state, left, y + 3, 0xFFFFD86B);
+      }
+      if (this.lot.perItem() != null) {
+        String per = "ea " + AuctionPriceDb.format(this.lot.perItem());
+        left -= mc.font.width(per) + 10;
+        graphics.text(mc.font, per, left, y + 3, 0xFFAAAAAA);
+      }
+      if (this.lot.price() != null) {
+        String total = AuctionPriceDb.format(this.lot.price())
+            + (this.lot.count() > 1 ? " x" + this.lot.count() : "");
+        graphics.text(mc.font, total, left - mc.font.width(total) - 10, y + 3, 0xFF7CFC9B);
+      }
+      if (hovered && this.lot.action() != null) {
+        graphics.text(mc.font, this.lot.action(), x + 22,
+            y + this.getContentHeight() - 2, 0xFF7FD4FF);
+      }
     }
   }
 }

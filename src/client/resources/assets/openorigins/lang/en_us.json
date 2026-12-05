@@ -68,6 +68,8 @@
   "menu.openorigins.ahlistings.title": "Auction Listings",
   "menu.openorigins.ahlistings.search_hint": "Search items",
   "menu.openorigins.ahlistings.refresh": "Refresh",
+  "menu.openorigins.ahlistings.empty": "Open /auction (My Auctions) once to load your listings.",
+  "menu.openorigins.ahlistings.nomatch": "Nothing matches.",
   "menu.openorigins.ahlistings.sort_ending": "Sort: ending soon",
   "menu.openorigins.ahlistings.sort_cheap": "Sort: cheapest unit",
   "menu.openorigins.ahlistings.sort_pricey": "Sort: priciest unit",
