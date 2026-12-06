@@ -1,9 +1,12 @@
 package com.openorigins.client.screen;
 
 import com.openorigins.client.util.RadialActions;
+import com.openorigins.client.util.RadialCustom;
 import com.openorigins.client.util.RadialLayout;
 import com.openorigins.client.util.ServerPackIcons;
+import com.openorigins.client.util.UserIcons;
 import com.openorigins.client.util.VersionCompat;
+import net.minecraft.resources.Identifier;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -52,7 +55,7 @@ public final class RadialEditorScreen extends Screen {
     this.cx = CAT_W + (this.width - CAT_W) / 2.0;
     this.cy = this.height / 2.0 + 4;
 
-    int top = 34;
+    int top = 44;
     this.catalog = new CatalogList(this.minecraft, CAT_W - 12, this.height - top - 64, top, 22);
     this.catalog.setX(6);
     this.addRenderableWidget(this.catalog);
@@ -77,6 +80,8 @@ public final class RadialEditorScreen extends Screen {
       return;
     }
     List<CatalogRow> rows = new ArrayList<>();
+    // Always first, so a new button is one click away.
+    rows.add(new CatalogRow(null));
     for (RadialActions.Action action : RadialActions.all()) {
       if (this.indexOf(action.id()) < 0) {
         rows.add(new CatalogRow(action));
@@ -427,7 +432,7 @@ public final class RadialEditorScreen extends Screen {
         graphics.fill(bx, by, bx + 1, by + box, 0xFFFFFFFF);
         graphics.fill(bx + box - 1, by, bx + box, by + box, 0xFFFFFFFF);
       }
-      Component label = Component.translatable(action.labelKey());
+      Component label = action.title();
       int lw = mc.font.width(label);
       graphics.text(mc.font, label, ix - lw / 2, y0 + ICON + 4, 0xFFDDDDDD);
     }
@@ -445,7 +450,9 @@ public final class RadialEditorScreen extends Screen {
         0xFFBFC6D2);
 
     Component header = Component.translatable("menu.openorigins.radial_editor.catalog");
-    graphics.text(mc.font, header, 8, 20, 0xFFFFFFFF);
+    graphics.text(mc.font, header, 8, 16, 0xFFFFFFFF);
+    Component catalogHint = Component.translatable("menu.openorigins.radial_editor.catalog_hint");
+    graphics.text(mc.font, catalogHint, 8, 28, 0xFF8A919B);
 
     if (this.items.isEmpty()) {
       Component empty = Component.translatable("menu.openorigins.radial_editor.ring_empty");
@@ -475,14 +482,29 @@ public final class RadialEditorScreen extends Screen {
   private static final class ItemIcon {
     static void draw(GuiGraphicsExtractor graphics, RadialActions.Action action, int x, int y,
         int size) {
-      int[] tile = action.tile();
-      var icon = tile == null ? ServerPackIcons.get(action.packPath())
-          : ServerPackIcons.get(action.packPath(), tile[0], tile[1], tile[2], tile[3]);
-      if (icon.isEmpty()) {
-        return;
+      Identifier tex;
+      int tw;
+      int th;
+      if (action.hasUserIcon()) {
+        var user = UserIcons.get(action.iconFile());
+        if (user.isEmpty()) {
+          return;
+        }
+        tex = user.get().textureId();
+        tw = user.get().width();
+        th = user.get().height();
+      } else {
+        int[] tile = action.tile();
+        var icon = tile == null ? ServerPackIcons.get(action.packPath())
+            : ServerPackIcons.get(action.packPath(), tile[0], tile[1], tile[2], tile[3]);
+        if (icon.isEmpty()) {
+          return;
+        }
+        tex = icon.get().textureId();
+        tw = icon.get().width();
+        th = icon.get().height();
       }
-      ServerPackIcons.LoadedIcon li = icon.get();
-      float aspect = li.width() / (float) li.height();
+      float aspect = tw / (float) th;
       int dw = size;
       int dh = size;
       // Nearly square art fills the square button: the pack's 42x38 panels
@@ -497,8 +519,7 @@ public final class RadialEditorScreen extends Screen {
       }
       int dx = x + (size - dw) / 2;
       int dy = y + (size - dh) / 2;
-      VersionCompat.blitFull(graphics, li.textureId(), dx, dy, 0.0F, 0.0F, dw, dh, li.width(),
-          li.height(), li.width(), li.height());
+      VersionCompat.blitFull(graphics, tex, dx, dy, 0.0F, 0.0F, dw, dh, tw, th, tw, th);
       if (action.overlayPath() == null) {
         return;
       }
@@ -538,6 +559,7 @@ public final class RadialEditorScreen extends Screen {
   }
 
   private final class CatalogRow extends ObjectSelectionList.Entry<CatalogRow> {
+    /** Null means the "new custom button" row. */
     private final RadialActions.Action action;
 
     CatalogRow(RadialActions.Action action) {
@@ -546,12 +568,31 @@ public final class RadialEditorScreen extends Screen {
 
     @Override
     public Component getNarration() {
-      return Component.translatable(this.action.labelKey());
+      return this.action == null
+          ? Component.translatable("menu.openorigins.radial_editor.custom")
+          : this.action.title();
     }
 
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event,
         boolean doubleClick) {
+      if (this.action == null) {
+        if (event.button() != VersionCompat.mouseLeft()) {
+          return false;
+        }
+        RadialEditorScreen.this.minecraft.gui.setScreen(new RadialCustomScreen(null));
+        return true;
+      }
+      if (event.button() == VersionCompat.mouseRight()) {
+        // Right-click a row: pick its picture (or edit a custom button).
+        if (this.action.custom()) {
+          RadialEditorScreen.this.minecraft.gui.setScreen(
+              new RadialCustomScreen(RadialCustom.find(this.action.id())));
+        } else {
+          RadialEditorScreen.this.minecraft.gui.setScreen(new RadialIconScreen(this.action.id()));
+        }
+        return true;
+      }
       if (event.button() != VersionCompat.mouseLeft()) {
         return false;
       }
@@ -565,9 +606,17 @@ public final class RadialEditorScreen extends Screen {
       Minecraft mc = Minecraft.getInstance();
       int x = this.getContentX() + 2;
       int y = this.getContentY() + 3;
+      if (this.action == null) {
+        Component name = Component.translatable("menu.openorigins.radial_editor.custom");
+        graphics.text(mc.font, "+", x, y, 0xFF7CFC9B);
+        graphics.text(mc.font, name, x + ROW_ICON + 6, y, hovered ? 0xFFFFFF80 : 0xFFDDDDDD);
+        Component hint = Component.translatable("menu.openorigins.radial_editor.custom_hint");
+        graphics.text(mc.font, hint, x + ROW_ICON + 6, y + 10, 0xFF808080);
+        return;
+      }
       drawActionIcon(graphics, this.action, x, y, ROW_ICON);
-      Component name = Component.translatable(this.action.labelKey());
-      graphics.text(mc.font, name, x + ROW_ICON + 6, y, hovered ? 0xFFFFFF80 : 0xFFDDDDDD);
+      graphics.text(mc.font, this.action.title(), x + ROW_ICON + 6, y,
+          hovered ? 0xFFFFFF80 : 0xFFDDDDDD);
       String plus = "+";
       graphics.text(mc.font, plus, this.getContentX() + this.getContentWidth() - 10, y,
           0xFF7CFC9B);

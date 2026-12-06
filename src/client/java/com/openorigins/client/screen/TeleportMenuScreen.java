@@ -28,21 +28,22 @@ import net.minecraft.resources.Identifier;
 public class TeleportMenuScreen extends Screen implements HomePanelHost {
   /** {@code tile} picks one tile out of a pack sprite sheet ({x, y, w, h}), or
    *  null for the whole texture. */
-  private record Entry(String labelKey, String command, boolean isTeleport, double angleDeg,
-      String packPath, int yOff, int rgb, int[] tile, String overlayPath) {
-    Entry(String labelKey, String command, boolean isTeleport, double angleDeg, String packPath,
-        int yOff, int rgb) {
-      this(labelKey, command, isTeleport, angleDeg, packPath, yOff, rgb, null, null);
-    }
+  private record Entry(String labelKey, String label, String command, boolean isTeleport,
+      double angleDeg, String packPath, String iconFile, int yOff, int rgb, int[] tile,
+      String overlayPath) {
 
-    Entry(String labelKey, String command, boolean isTeleport, double angleDeg, String packPath,
-        int yOff, int rgb, int[] tile) {
-      this(labelKey, command, isTeleport, angleDeg, packPath, yOff, rgb, tile, null);
+    Component title() {
+      if (this.labelKey != null) {
+        return Component.translatable(this.labelKey);
+      }
+      return Component.literal(this.label != null && !this.label.isBlank() ? this.label
+          : this.command);
     }
 
     static Entry of(com.openorigins.client.util.RadialActions.Action action, double angleDeg) {
-      return new Entry(action.labelKey(), action.command(), action.isTeleport(), angleDeg,
-          action.packPath(), action.yOff(), action.rgb(), action.tile(), action.overlayPath());
+      return new Entry(action.labelKey(), action.label(), action.command(), action.isTeleport(),
+          angleDeg, action.packPath(), action.iconFile(), action.yOff(), action.rgb(),
+          action.tile(), action.overlayPath());
     }
   }
 
@@ -298,21 +299,35 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
       double angle = Math.toRadians(entry.angleDeg);
       int x = (int) Math.round(cx + Math.cos(angle) * iconRadius) - ICON_SIZE / 2;
       int y = (int) Math.round(cy + Math.sin(angle) * iconRadius) - ICON_SIZE / 2 + entry.yOff;
-      int[] tile = entry.tile;
-      Optional<ServerPackIcons.LoadedIcon> icon = tile == null
-          ? ServerPackIcons.get(entry.packPath)
-          : ServerPackIcons.get(entry.packPath, tile[0], tile[1], tile[2], tile[3]);
-      if (icon.isPresent()) {
-        ServerPackIcons.LoadedIcon li = icon.get();
+      net.minecraft.resources.Identifier tex = null;
+      int texW = 0;
+      int texH = 0;
+      if (entry.iconFile != null && !entry.iconFile.isBlank()) {
+        var user = com.openorigins.client.util.UserIcons.get(entry.iconFile);
+        if (user.isPresent()) {
+          tex = user.get().textureId();
+          texW = user.get().width();
+          texH = user.get().height();
+        }
+      } else {
+        int[] tile = entry.tile;
+        Optional<ServerPackIcons.LoadedIcon> icon = tile == null
+            ? ServerPackIcons.get(entry.packPath)
+            : ServerPackIcons.get(entry.packPath, tile[0], tile[1], tile[2], tile[3]);
+        if (icon.isPresent()) {
+          tex = icon.get().textureId();
+          texW = icon.get().width();
+          texH = icon.get().height();
+        }
+      }
+      if (tex != null) {
         ServerPackIcons.LoadedIcon overlay = entry.overlayPath == null ? null
             : ServerPackIcons.get(entry.overlayPath).orElse(null);
-        this.addRenderableWidget(new PackIconButton(x, y, ICON_SIZE,
-            Component.translatable(entry.labelKey), li.textureId(), li.width(), li.height(),
-            overlay, () -> {
-              this.activate(entry, "icon");
-            }, (mx, my) -> this.entryAt(mx, my) == entry && this.sectorClicksEnabled()));
+        this.addRenderableWidget(new PackIconButton(x, y, ICON_SIZE, entry.title(), tex, texW,
+            texH, overlay, () -> this.activate(entry, "icon"),
+            (mx, my) -> this.entryAt(mx, my) == entry && this.sectorClicksEnabled()));
       } else {
-        this.addRenderableWidget(Button.builder(Component.translatable(entry.labelKey), button -> {
+        this.addRenderableWidget(Button.builder(entry.title(), button -> {
           this.activate(entry, "icon");
         }).bounds(x, y, 96, 20).build());
       }

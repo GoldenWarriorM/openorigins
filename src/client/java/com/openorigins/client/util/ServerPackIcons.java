@@ -44,6 +44,10 @@ public final class ServerPackIcons {
    */
   public static Optional<LoadedIcon> get(String packPath, int cropX, int cropY, int cropW,
       int cropH) {
+    if (packPath == null || packPath.isBlank()) {
+      // A custom button without an icon has no pack texture of its own.
+      return Optional.empty();
+    }
     boolean cropped = cropW > 0 && cropH > 0;
     String key = cropped
         ? packPath + "#" + cropX + "," + cropY + "," + cropW + "," + cropH

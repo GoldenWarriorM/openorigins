@@ -47,6 +47,14 @@ public final class RadialLayout {
     return List.copyOf(DEFAULTS);
   }
 
+  /** Drops a button from the ring, for when its custom action is deleted. */
+  public static synchronized void remove(String id) {
+    ensureLoaded();
+    if (items.removeIf(item -> item.id().equals(id))) {
+      write();
+    }
+  }
+
   private static void ensureLoaded() {
     if (items != null) {
       return;
