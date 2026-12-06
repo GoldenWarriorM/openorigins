@@ -24,6 +24,8 @@ public final class ServerPackIcons {
   public record LoadedIcon(Identifier textureId, int width, int height) {}
 
   private static final Map<String, LoadedIcon> CACHE = new ConcurrentHashMap<>();
+  /** Alpha above which a pixel counts as part of the icon. */
+  private static final int VISIBLE_ALPHA = 40;
 
   /**
    * @param packPath path inside {@code assets/<namespace>/}, e.g.
@@ -77,7 +79,10 @@ public final class ServerPackIcons {
       for (int y = 0; y < h; y++) {
         for (int x = 0; x < w; x++) {
           int alpha = (raw.getPixel(baseX + x, baseY + y) >>> 24) & 0xFF;
-          if (alpha > 8) {
+          // Faint haze is padding, not art: the transport buttons carry a
+          // 2 px sky-blue glow (alpha 26) on each side, which survived the old
+          // 8 threshold and showed up as extra blue pixels beside the icon.
+          if (alpha > VISIBLE_ALPHA) {
             if (x < minX) minX = x;
             if (x > maxX) maxX = x;
             if (y < minY) minY = y;
