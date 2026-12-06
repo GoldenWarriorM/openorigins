@@ -1,5 +1,6 @@
 package com.openorigins.client.screen;
 
+import com.openorigins.client.util.IconImport;
 import com.openorigins.client.util.RadialCustom;
 import com.openorigins.client.util.RadialLayout;
 import com.openorigins.client.util.UserIcons;
@@ -72,17 +73,21 @@ public final class RadialCustomScreen extends Screen {
     this.addRenderableWidget(Button.builder(Component.literal(">"), b -> this.cycleIcon(1))
         .bounds(x + W - 20, y + 14 + ROW * 3, 20, 20).build());
 
+    this.addRenderableWidget(Button.builder(
+        Component.translatable("menu.openorigins.custom.browse"), b -> this.browse())
+        .bounds(x + LABEL_W, y + 14 + ROW * 4, W - LABEL_W, 20).build());
+
     int half = (W - 8) / 2;
     this.addRenderableWidget(Button.builder(Component.translatable("menu.openorigins.custom.save"),
-        b -> this.save()).bounds(x, y + 14 + ROW * 5, half, 20).build());
+        b -> this.save()).bounds(x, y + 14 + ROW * 6, half, 20).build());
     this.addRenderableWidget(Button.builder(
         Component.translatable("menu.openorigins.custom.cancel"), b -> this.back())
-        .bounds(x + half + 8, y + 14 + ROW * 5, half, 20).build());
+        .bounds(x + half + 8, y + 14 + ROW * 6, half, 20).build());
 
     if (this.existing != null) {
       this.addRenderableWidget(Button.builder(
           Component.translatable("menu.openorigins.custom.delete"), b -> this.delete())
-          .bounds(x, y + 14 + ROW * 5 + 26, W, 20).build());
+          .bounds(x, y + 14 + ROW * 6 + 26, W, 20).build());
     }
   }
 
@@ -97,6 +102,20 @@ public final class RadialCustomScreen extends Screen {
       return null;
     }
     return this.icons.get(this.iconIndex);
+  }
+
+  /** Native file dialog; the chosen PNG is copied into the icon folder. */
+  private void browse() {
+    IconImport.pick(name -> {
+      if (name == null || this.minecraft == null || this.minecraft.gui.screen() != this) {
+        return;
+      }
+      if (!this.icons.contains(name)) {
+        this.icons.add(name);
+        this.icons.sort(String::compareToIgnoreCase);
+      }
+      this.iconIndex = this.icons.indexOf(name);
+    });
   }
 
   private void cycleIcon(int step) {
@@ -177,9 +196,9 @@ public final class RadialCustomScreen extends Screen {
     }
 
     Component hint = Component.translatable("menu.openorigins.custom.teleport_hint");
-    graphics.text(this.font, hint, x, y + 14 + ROW * 3 + 26, 0xFF808080);
+    graphics.text(this.font, hint, x, y + 14 + ROW * 4 + 26, 0xFF808080);
     Component files = Component.translatable("menu.openorigins.custom.icon_hint");
-    graphics.text(this.font, files, x, y + 14 + ROW * 3 + 38, 0xFF808080);
+    graphics.text(this.font, files, x, y + 14 + ROW * 4 + 38, 0xFF808080);
   }
 
   @Override
