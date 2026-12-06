@@ -442,16 +442,17 @@ public final class RadialEditorScreen extends Screen {
       graphics.text(mc.font, label, ix - lw / 2, y0 + ICON + 4, 0xFFDDDDDD);
     }
 
-    // Centre: what the mouse buttons do here.
+    // The hints sit in the bottom-right corner, clear of the icons.
     Component hint1 = Component.translatable("menu.openorigins.radial_editor.hint_drag");
     Component hint2 = Component.translatable("menu.openorigins.radial_editor.hint_remove");
     Component hint3 = Component.translatable("menu.openorigins.radial_editor.hint_rotate");
-    graphics.text(mc.font, hint1, (int) this.cx - mc.font.width(hint1) / 2,
-        (int) this.cy - 16, 0xFFBFC6D2);
-    graphics.text(mc.font, hint2, (int) this.cx - mc.font.width(hint2) / 2,
-        (int) this.cy - 2, 0xFFBFC6D2);
-    graphics.text(mc.font, hint3, (int) this.cx - mc.font.width(hint3) / 2,
-        (int) this.cy + 12, 0xFFBFC6D2);
+    int hintY = this.height - 40;
+    graphics.text(mc.font, hint1, this.width - 8 - mc.font.width(hint1), hintY,
+        0xFFBFC6D2);
+    graphics.text(mc.font, hint2, this.width - 8 - mc.font.width(hint2), hintY + 12,
+        0xFFBFC6D2);
+    graphics.text(mc.font, hint3, this.width - 8 - mc.font.width(hint3), hintY + 24,
+        0xFFBFC6D2);
 
     Component header = Component.translatable("menu.openorigins.radial_editor.catalog");
     graphics.text(mc.font, header, 8, 20, 0xFFFFFFFF);
