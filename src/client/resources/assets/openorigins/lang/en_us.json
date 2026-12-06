@@ -73,6 +73,7 @@
   "menu.openorigins.radial_editor.catalog": "Add a button",
   "menu.openorigins.radial_editor.hint_drag": "Drag an icon to move it",
   "menu.openorigins.radial_editor.hint_remove": "Right-click an icon to remove",
+  "menu.openorigins.radial_editor.hint_rotate": "Drag the ring to spin the wheel (locks to 90°)",
   "menu.openorigins.radial_editor.ring_empty": "Nothing placed yet",
   "menu.openorigins.radial_editor.reset": "Reset",
   "menu.openorigins.radial_editor.done": "Done",

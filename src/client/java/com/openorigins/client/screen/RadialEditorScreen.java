@@ -35,6 +35,9 @@ public final class RadialEditorScreen extends Screen {
   /** Rotation of slot 0, taken from the saved layout when the editor opens. */
   private double ringOffset;
   private int dragging = -1;
+  /** True while the empty ring is being spun to rotate the whole menu. */
+  private boolean rotating;
+  private double rotateLast;
   private double cx;
   private double cy;
 
@@ -182,6 +185,25 @@ public final class RadialEditorScreen extends Screen {
     return norm(Math.toDegrees(Math.atan2(my - this.cy, mx - this.cx)));
   }
 
+  /** A turn in (-180, 180], so spinning past 0 keeps following the cursor. */
+  private static double signed(double deg) {
+    double d = deg % 360.0;
+    if (d > 180.0) {
+      d -= 360.0;
+    } else if (d <= -180.0) {
+      d += 360.0;
+    }
+    return d;
+  }
+
+  /** The band where the ring lives: free space between the centre and icons. */
+  private boolean inRing(double mx, double my) {
+    double dx = mx - this.cx;
+    double dy = my - this.cy;
+    double dist = Math.sqrt(dx * dx + dy * dy);
+    return dist >= FILL_INNER - 10.0 && dist <= FILL_OUTER + 12.0;
+  }
+
   /**
    * Angular span of one item's sector: from the midpoint to its previous
    * neighbour round to the midpoint of its next one.
@@ -305,6 +327,13 @@ public final class RadialEditorScreen extends Screen {
         return true;
       }
     }
+    // Empty ring space spins the whole menu, the way a wheel is turned.
+    if (event.button() == VersionCompat.mouseLeft() && event.x() >= CAT_W
+        && this.inRing(event.x(), event.y())) {
+      this.rotating = true;
+      this.rotateLast = this.angleAt(event.x(), event.y());
+      return true;
+    }
     return super.mouseClicked(event, doubleClick);
   }
 
@@ -315,6 +344,14 @@ public final class RadialEditorScreen extends Screen {
       this.dragItem(this.dragging, this.angleAt(event.x(), event.y()));
       return true;
     }
+    if (this.rotating) {
+      double angle = this.angleAt(event.x(), event.y());
+      // Accumulate: a full turn must keep turning, not wrap back.
+      this.ringOffset = norm(this.ringOffset + signed(angle - this.rotateLast));
+      this.rotateLast = angle;
+      this.applySlots();
+      return true;
+    }
     return super.mouseDragged(event, dragX, dragY);
   }
 
@@ -322,6 +359,14 @@ public final class RadialEditorScreen extends Screen {
   public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
     if (this.dragging >= 0) {
       this.dropItem();
+      return true;
+    }
+    if (this.rotating) {
+      // Locked on release: the wheel only rests on whole 90 degree turns.
+      this.rotating = false;
+      this.ringOffset = norm(Math.round(this.ringOffset / 90.0) * 90.0);
+      this.applySlots();
+      this.persist();
       return true;
     }
     return super.mouseReleased(event);
@@ -345,6 +390,14 @@ public final class RadialEditorScreen extends Screen {
       int px = (int) Math.round(this.cx + Math.cos(rad) * RING_R);
       int py = (int) Math.round(this.cy + Math.sin(rad) * RING_R);
       graphics.fill(px, py, px + 1, py + 1, 0x40FFFFFF);
+    }
+
+    // Cardinal marks: a released wheel locks onto these four turns only.
+    for (int deg = 0; deg < 360; deg += 90) {
+      double rad = Math.toRadians(deg);
+      int px = (int) Math.round(this.cx + Math.cos(rad) * (RING_R + 12));
+      int py = (int) Math.round(this.cy + Math.sin(rad) * (RING_R + 12));
+      graphics.fill(px - 1, py - 1, px + 2, py + 2, 0xA0FFFFFF);
     }
 
     Component title = Component.translatable("menu.openorigins.radial_editor.ring_title");
@@ -392,10 +445,13 @@ public final class RadialEditorScreen extends Screen {
     // Centre: what the mouse buttons do here.
     Component hint1 = Component.translatable("menu.openorigins.radial_editor.hint_drag");
     Component hint2 = Component.translatable("menu.openorigins.radial_editor.hint_remove");
+    Component hint3 = Component.translatable("menu.openorigins.radial_editor.hint_rotate");
     graphics.text(mc.font, hint1, (int) this.cx - mc.font.width(hint1) / 2,
-        (int) this.cy - 12, 0xFFBFC6D2);
+        (int) this.cy - 16, 0xFFBFC6D2);
     graphics.text(mc.font, hint2, (int) this.cx - mc.font.width(hint2) / 2,
-        (int) this.cy + 2, 0xFFBFC6D2);
+        (int) this.cy - 2, 0xFFBFC6D2);
+    graphics.text(mc.font, hint3, (int) this.cx - mc.font.width(hint3) / 2,
+        (int) this.cy + 12, 0xFFBFC6D2);
 
     Component header = Component.translatable("menu.openorigins.radial_editor.catalog");
     graphics.text(mc.font, header, 8, 20, 0xFFFFFFFF);
@@ -403,7 +459,7 @@ public final class RadialEditorScreen extends Screen {
     if (this.items.isEmpty()) {
       Component empty = Component.translatable("menu.openorigins.radial_editor.ring_empty");
       graphics.text(mc.font, empty, (int) this.cx - mc.font.width(empty) / 2,
-          (int) this.cy + 20, 0xFFAAAAAA);
+          (int) this.cy + 28, 0xFFAAAAAA);
     }
   }
 
