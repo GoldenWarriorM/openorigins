@@ -26,6 +26,17 @@ public final class RadialEditorScreen extends Screen {
   private static final int ICON = 44;
   private static final int RING_R = 78;
   private static final int ROW_ICON = 16;
+  /** Inner edge of the sector fills: the middle stays free for the hints. */
+  private static final double FILL_INNER = 34.0;
+  /** Outer edge of the sector fills, just past the icon ring. */
+  private static final double FILL_OUTER = RING_R + ICON / 2.0 + 6.0;
+  /**
+   * Smallest angle two neighbours keep between them. Icons are 44 px on a
+   * 78 px ring, and their labels are wider still, so anything closer reads as
+   * one blob: a drag pushes the neighbours along the ring instead of letting
+   * them stack, and the cap keeps the ring evenly spread once it is crowded.
+   */
+  private static final double MIN_GAP_DEG = 52.0;
 
   private final List<RadialLayout.Item> items = new ArrayList<>();
   private CatalogList catalog;
@@ -123,6 +134,135 @@ public final class RadialEditorScreen extends Screen {
     return norm(Math.toDegrees(Math.atan2(my - this.cy, mx - this.cx)));
   }
 
+  /** Shortest positive turn from {@code from} to {@code to}, in degrees. */
+  private static double rel(double to, double from) {
+    double d = (to - from) % 360.0;
+    return d < 0.0 ? d + 360.0 : d;
+  }
+
+  /**
+   * Moves one item to {@code angle} and pushes its neighbours along so nothing
+   * is closer than {@link #MIN_GAP_DEG}. Their circular order never changes, so
+   * a drag reads as "the ring makes room", not as icons swapping places.
+   */
+  private void dragTo(int index, double angle) {
+    int n = this.items.size();
+    if (n <= 0) {
+      return;
+    }
+    double base = norm(angle);
+    if (n == 1) {
+      this.items.set(index, new RadialLayout.Item(this.items.get(index).id(), base));
+      return;
+    }
+    double gap = Math.min(MIN_GAP_DEG, 360.0 / n);
+    // Neighbours clockwise from the dragged one, in their current order.
+    List<Integer> order = new ArrayList<>();
+    for (int k = 1; k < n; k++) {
+      order.add((index + k) % n);
+    }
+    final double from = base;
+    order.sort(Comparator.comparingDouble(i -> rel(norm(this.items.get(i).angle()), from)));
+    double[] off = new double[n];
+    double prev = base;
+    for (int k = 0; k < order.size(); k++) {
+      double cur = norm(this.items.get(order.get(k)).angle());
+      off[k + 1] = off[k] + rel(cur, prev);
+      prev = cur;
+    }
+    // Push forward, then pull the tail back if it reached the dragged item.
+    for (int k = 1; k < n; k++) {
+      off[k] = Math.max(off[k], off[k - 1] + gap);
+    }
+    if (off[n - 1] > 360.0 - gap) {
+      off[n - 1] = 360.0 - gap;
+      for (int k = n - 2; k >= 1; k--) {
+        off[k] = Math.min(off[k], off[k + 1] - gap);
+      }
+    }
+    this.items.set(index, new RadialLayout.Item(this.items.get(index).id(), base));
+    for (int k = 0; k < order.size(); k++) {
+      int i = order.get(k);
+      this.items.set(i, new RadialLayout.Item(this.items.get(i).id(), norm(base + off[k + 1])));
+    }
+  }
+
+  /**
+   * Angular span of one item's sector: from the midpoint to its previous
+   * neighbour round to the midpoint of its next one.
+   */
+  private double[] boundsOf(int index) {
+    int n = this.items.size();
+    if (n == 0) {
+      return new double[] {0.0, 0.0};
+    }
+    if (n == 1) {
+      return new double[] {0.0, 360.0};
+    }
+    List<double[]> sorted = new ArrayList<>();
+    for (int i = 0; i < n; i++) {
+      sorted.add(new double[] {norm(this.items.get(i).angle()), i});
+    }
+    sorted.sort(Comparator.comparingDouble(a -> a[0]));
+    int at = 0;
+    for (int i = 0; i < sorted.size(); i++) {
+      if ((int) sorted.get(i)[1] == index) {
+        at = i;
+        break;
+      }
+    }
+    double self = sorted.get(at)[0];
+    double prev = at == 0 ? sorted.get(n - 1)[0] - 360.0 : sorted.get(at - 1)[0];
+    double next = at == n - 1 ? sorted.get(0)[0] + 360.0 : sorted.get(at + 1)[0];
+    return new double[] {(prev + self) / 2.0, (self + next) / 2.0};
+  }
+
+  /** One sector, drawn as a coarse pixel fan so it matches the transport menu. */
+  private void drawSector(GuiGraphicsExtractor graphics, double from, double to, int color) {
+    int steps = Math.max(2, (int) Math.ceil((to - from) / 2.0));
+    double[][] poly = new double[(steps + 1) * 2][];
+    int n = 0;
+    for (int i = 0; i <= steps; i++) {
+      double rad = Math.toRadians(from + (to - from) * i / (double) steps);
+      poly[n++] = new double[] {this.cx + Math.cos(rad) * FILL_INNER,
+          this.cy + Math.sin(rad) * FILL_INNER};
+    }
+    for (int i = steps; i >= 0; i--) {
+      double rad = Math.toRadians(from + (to - from) * i / (double) steps);
+      poly[n++] = new double[] {this.cx + Math.cos(rad) * FILL_OUTER,
+          this.cy + Math.sin(rad) * FILL_OUTER};
+    }
+    double minY = Double.MAX_VALUE;
+    double maxY = -Double.MAX_VALUE;
+    for (double[] p : poly) {
+      minY = Math.min(minY, p[1]);
+      maxY = Math.max(maxY, p[1]);
+    }
+    double[] xs = new double[poly.length];
+    int px = 2;
+    int rowEnd = (int) Math.ceil(maxY);
+    for (int by = (int) Math.floor(minY); by < rowEnd; by += px) {
+      double scan = by + px / 2.0;
+      int count = 0;
+      for (int i = 0; i < poly.length; i++) {
+        double[] a = poly[i];
+        double[] b = poly[(i + 1) % poly.length];
+        if ((a[1] <= scan) == (b[1] <= scan)) {
+          continue;
+        }
+        xs[count++] = a[0] + (scan - a[1]) * (b[0] - a[0]) / (b[1] - a[1]);
+      }
+      java.util.Arrays.sort(xs, 0, count);
+      for (int i = 0; i + 1 < count; i += 2) {
+        int x0 = (int) Math.round(xs[i]);
+        int x1 = (int) Math.round(xs[i + 1]);
+        if (x1 > x0) {
+          graphics.fill(x0, by, x1, by + px, color);
+        }
+      }
+    }
+  }
+
   private int itemAt(double mx, double my) {
     int best = -1;
     double bestDist = (ICON / 2.0 + 6) * (ICON / 2.0 + 6);
@@ -147,6 +287,8 @@ public final class RadialEditorScreen extends Screen {
 
   private void add(RadialActions.Action action) {
     this.items.add(new RadialLayout.Item(action.id(), this.freeAngle()));
+    // The widest gap is usually free, but a crowded ring still has to make room.
+    this.dragTo(this.items.size() - 1, this.items.get(this.items.size() - 1).angle());
     this.persist();
     this.refreshCatalog();
   }
@@ -175,9 +317,7 @@ public final class RadialEditorScreen extends Screen {
   public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX,
       double dragY) {
     if (this.dragging >= 0 && this.dragging < this.items.size()) {
-      RadialLayout.Item item = this.items.get(this.dragging);
-      this.items.set(this.dragging,
-          new RadialLayout.Item(item.id(), this.angleAt(event.x(), event.y())));
+      this.dragTo(this.dragging, this.angleAt(event.x(), event.y()));
       return true;
     }
     return super.mouseDragged(event, dragX, dragY);
@@ -217,6 +357,17 @@ public final class RadialEditorScreen extends Screen {
     graphics.text(mc.font, title, (int) this.cx - mc.font.width(title) / 2, 16, 0xFFFFFFFF);
 
     int hovered = this.itemAt(mouseX, mouseY);
+    // Sector fills stay on screen: every placed action shows the area it owns,
+    // and the one under the cursor or being dragged lights up.
+    for (int i = 0; i < this.items.size(); i++) {
+      RadialActions.Action action = RadialActions.byId(this.items.get(i).id());
+      if (action == null) {
+        continue;
+      }
+      double[] bounds = this.boundsOf(i);
+      int alpha = i == hovered || i == this.dragging ? 0x46 : 0x20;
+      this.drawSector(graphics, bounds[0], bounds[1], (alpha << 24) | (action.rgb() & 0xFFFFFF));
+    }
     for (int i = 0; i < this.items.size(); i++) {
       RadialLayout.Item item = this.items.get(i);
       RadialActions.Action action = RadialActions.byId(item.id());
