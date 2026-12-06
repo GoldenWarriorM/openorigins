@@ -64,6 +64,10 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     this.entries = list.toArray(new Entry[0]);
   }
   private static final int ICON_SIZE = 56;
+  /** Label drawn under an entry that has no picture, centred on this x. */
+  private record TextLabel(Component text, int centerX, int y) {}
+
+  private final java.util.List<TextLabel> textLabels = new ArrayList<>();
   private static final int RADIUS = 95;
   static final int HOME_ICON = 40;
   static final int HOME_GAP = 8;
@@ -286,6 +290,7 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
   }
 
   private void buildAll() {
+    this.textLabels.clear();
     double cx = this.radialCx();
     double cy = this.height / 2.0;
     this.radialX = cx;
@@ -327,9 +332,14 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
             texH, overlay, () -> this.activate(entry, "icon"),
             (mx, my) -> this.entryAt(mx, my) == entry && this.sectorClicksEnabled()));
       } else {
-        this.addRenderableWidget(Button.builder(entry.title(), button -> {
+        // No picture to draw: keep the ring's footprint anyway — a square of the
+        // same size as an icon, with the label underneath, instead of a wide
+        // vanilla button that broke the row.
+        this.addRenderableWidget(Button.builder(Component.empty(), button -> {
           this.activate(entry, "icon");
-        }).bounds(x, y, 96, 20).build());
+        }).bounds(x, y, ICON_SIZE, ICON_SIZE).build());
+        this.textLabels.add(new TextLabel(entry.title(), x + ICON_SIZE / 2,
+            y + ICON_SIZE + 3));
       }
     }
     this.buildHomePanel();
@@ -637,6 +647,11 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     extractor.fill(0, 0, this.width, this.height, 0xA0000000);
     this.drawHoverHighlight(extractor, mouseX, mouseY);
     super.extractRenderState(extractor, mouseX, mouseY, partialTick);
+    for (TextLabel label : this.textLabels) {
+      int tw = this.font.width(label.text());
+      extractor.text(this.font, label.text(), label.centerX() - tw / 2, label.y(),
+          0xFFFFFFFF);
+    }
     int titleWidth = this.font.width(this.title);
     double tcx = this.radialCx();
     extractor.text(this.font, this.title, (int) tcx - titleWidth / 2, 20, 0xFFFFFFFF);
