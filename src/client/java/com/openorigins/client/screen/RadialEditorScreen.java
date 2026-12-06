@@ -499,10 +499,7 @@ public final class RadialEditorScreen extends Screen {
       int dy = y + (size - dh) / 2;
       VersionCompat.blitFull(graphics, li.textureId(), dx, dy, 0.0F, 0.0F, dw, dh, li.width(),
           li.height(), li.width(), li.height());
-      // A 10 px badge on a 16 px catalog row swallowed the icon itself, so the
-      // same action looked like a different picture in the list and on the
-      // ring: the plain icon is the honest preview at that size.
-      if (action.overlayPath() == null || size < 24) {
+      if (action.overlayPath() == null) {
         return;
       }
       var overlay = ServerPackIcons.get(action.overlayPath());
