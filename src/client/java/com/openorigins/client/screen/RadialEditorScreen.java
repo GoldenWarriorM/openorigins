@@ -30,16 +30,10 @@ public final class RadialEditorScreen extends Screen {
   private static final double FILL_INNER = 34.0;
   /** Outer edge of the sector fills, just past the icon ring. */
   private static final double FILL_OUTER = RING_R + ICON / 2.0 + 6.0;
-  /**
-   * Smallest angle two neighbours keep between them. Icons are 44 px on a
-   * 78 px ring, and their labels are wider still, so anything closer reads as
-   * one blob: a drag pushes the neighbours along the ring instead of letting
-   * them stack, and the cap keeps the ring evenly spread once it is crowded.
-   */
-  private static final double MIN_GAP_DEG = 52.0;
-
   private final List<RadialLayout.Item> items = new ArrayList<>();
   private CatalogList catalog;
+  /** Rotation of slot 0, taken from the saved layout when the editor opens. */
+  private double ringOffset;
   private int dragging = -1;
   private double cx;
   private double cy;
@@ -52,6 +46,7 @@ public final class RadialEditorScreen extends Screen {
   protected void init() {
     this.items.clear();
     this.items.addAll(RadialLayout.items());
+    this.loadSlots();
     this.cx = CAT_W + (this.width - CAT_W) / 2.0;
     this.cy = this.height / 2.0 + 4;
 
@@ -66,6 +61,7 @@ public final class RadialEditorScreen extends Screen {
           RadialLayout.reset();
           this.items.clear();
           this.items.addAll(RadialLayout.items());
+          this.loadSlots();
           this.refreshCatalog();
         }).bounds(6, this.height - 50, buttonW, 20).build());
     this.addRenderableWidget(Button.builder(
@@ -101,28 +97,78 @@ public final class RadialEditorScreen extends Screen {
     RadialLayout.save(this.items);
   }
 
-  /** Midpoint of the widest empty stretch of the ring. */
-  private double freeAngle() {
+  /**
+   * Reads the saved layout as list order and puts it on even slots: a slot per
+   * item, 360/N apart. The first saved angle becomes slot 0, so a ring that is
+   * already spread evenly does not rotate just because the editor opened.
+   */
+  private void loadSlots() {
+    this.dragging = -1;
     if (this.items.isEmpty()) {
-      return 180.0;
+      this.ringOffset = 0.0;
+      this.persist();
+      return;
     }
-    List<Double> angles = new ArrayList<>();
-    for (RadialLayout.Item item : this.items) {
-      angles.add(norm(item.angle()));
+    this.items.sort(Comparator.comparingDouble((RadialLayout.Item item) -> norm(item.angle())));
+    this.ringOffset = norm(this.items.get(0).angle());
+    this.applySlots();
+    this.persist();
+  }
+
+  private double slotAngle(int index) {
+    int n = Math.max(1, this.items.size());
+    return norm(this.ringOffset + 360.0 * index / n);
+  }
+
+  /** Puts every item on its own slot; nothing can overlap or drift apart. */
+  private void applySlots() {
+    for (int i = 0; i < this.items.size(); i++) {
+      this.items.set(i, new RadialLayout.Item(this.items.get(i).id(), slotAngle(i)));
     }
-    angles.sort(Comparator.naturalOrder());
-    double bestGap = -1.0;
-    double bestMid = 180.0;
-    for (int i = 0; i < angles.size(); i++) {
-      double from = angles.get(i);
-      double to = i == angles.size() - 1 ? angles.get(0) + 360.0 : angles.get(i + 1);
-      double gap = to - from;
-      if (gap > bestGap) {
-        bestGap = gap;
-        bestMid = norm(from + gap / 2.0);
-      }
+  }
+
+  /** Slot under the cursor: the insertion index of a sortable list, on a ring. */
+  private int slotAt(double angle) {
+    int n = Math.max(1, this.items.size());
+    double step = 360.0 / n;
+    double from = norm(norm(angle) - this.ringOffset);
+    int index = (int) Math.round(from / step) % n;
+    return index < 0 ? index + n : index;
+  }
+
+  /**
+   * Sortable-list semantics bent into a circle, the way a vertical menu does it
+   * (SortableJS and plain pointer-event reorder lists): the dragged item leaves
+   * its place and follows the cursor, the slot it is over opens up, and the
+   * items in between shift by exactly one. A neighbour never creeps away
+   * gradually: it stays put until the dragged item takes its slot.
+   */
+  private void dragItem(int index, double angle) {
+    int n = this.items.size();
+    if (n == 0) {
+      return;
     }
-    return bestMid;
+    int target = this.slotAt(angle);
+    if (target != index) {
+      RadialLayout.Item moved = this.items.remove(index);
+      this.items.add(target, moved);
+      this.dragging = target;
+    }
+    int at = this.dragging;
+    this.applySlots();
+    // The dragged item alone is off its slot: it hangs under the cursor until
+    // it is dropped, so the other icons can be compared against it.
+    this.items.set(at, new RadialLayout.Item(this.items.get(at).id(), norm(angle)));
+  }
+
+  /** Ends a drag: the item settles into the slot it was dropped on. */
+  private void dropItem() {
+    if (this.dragging < 0) {
+      return;
+    }
+    this.dragging = -1;
+    this.applySlots();
+    this.persist();
   }
 
   private static double norm(double deg) {
@@ -132,59 +178,6 @@ public final class RadialEditorScreen extends Screen {
 
   private double angleAt(double mx, double my) {
     return norm(Math.toDegrees(Math.atan2(my - this.cy, mx - this.cx)));
-  }
-
-  /** Shortest positive turn from {@code from} to {@code to}, in degrees. */
-  private static double rel(double to, double from) {
-    double d = (to - from) % 360.0;
-    return d < 0.0 ? d + 360.0 : d;
-  }
-
-  /**
-   * Moves one item to {@code angle} and pushes its neighbours along so nothing
-   * is closer than {@link #MIN_GAP_DEG}. Their circular order never changes, so
-   * a drag reads as "the ring makes room", not as icons swapping places.
-   */
-  private void dragTo(int index, double angle) {
-    int n = this.items.size();
-    if (n <= 0) {
-      return;
-    }
-    double base = norm(angle);
-    if (n == 1) {
-      this.items.set(index, new RadialLayout.Item(this.items.get(index).id(), base));
-      return;
-    }
-    double gap = Math.min(MIN_GAP_DEG, 360.0 / n);
-    // Neighbours clockwise from the dragged one, in their current order.
-    List<Integer> order = new ArrayList<>();
-    for (int k = 1; k < n; k++) {
-      order.add((index + k) % n);
-    }
-    final double from = base;
-    order.sort(Comparator.comparingDouble(i -> rel(norm(this.items.get(i).angle()), from)));
-    double[] off = new double[n];
-    double prev = base;
-    for (int k = 0; k < order.size(); k++) {
-      double cur = norm(this.items.get(order.get(k)).angle());
-      off[k + 1] = off[k] + rel(cur, prev);
-      prev = cur;
-    }
-    // Push forward, then pull the tail back if it reached the dragged item.
-    for (int k = 1; k < n; k++) {
-      off[k] = Math.max(off[k], off[k - 1] + gap);
-    }
-    if (off[n - 1] > 360.0 - gap) {
-      off[n - 1] = 360.0 - gap;
-      for (int k = n - 2; k >= 1; k--) {
-        off[k] = Math.min(off[k], off[k + 1] - gap);
-      }
-    }
-    this.items.set(index, new RadialLayout.Item(this.items.get(index).id(), base));
-    for (int k = 0; k < order.size(); k++) {
-      int i = order.get(k);
-      this.items.set(i, new RadialLayout.Item(this.items.get(i).id(), norm(base + off[k + 1])));
-    }
   }
 
   /**
@@ -286,9 +279,8 @@ public final class RadialEditorScreen extends Screen {
   }
 
   private void add(RadialActions.Action action) {
-    this.items.add(new RadialLayout.Item(action.id(), this.freeAngle()));
-    // The widest gap is usually free, but a crowded ring still has to make room.
-    this.dragTo(this.items.size() - 1, this.items.get(this.items.size() - 1).angle());
+    this.items.add(new RadialLayout.Item(action.id(), 0.0));
+    this.applySlots();
     this.persist();
     this.refreshCatalog();
   }
@@ -301,6 +293,7 @@ public final class RadialEditorScreen extends Screen {
       if (event.button() == VersionCompat.mouseRight()) {
         this.items.remove(hit);
         this.dragging = -1;
+        this.applySlots();
         this.persist();
         this.refreshCatalog();
         return true;
@@ -317,7 +310,7 @@ public final class RadialEditorScreen extends Screen {
   public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX,
       double dragY) {
     if (this.dragging >= 0 && this.dragging < this.items.size()) {
-      this.dragTo(this.dragging, this.angleAt(event.x(), event.y()));
+      this.dragItem(this.dragging, this.angleAt(event.x(), event.y()));
       return true;
     }
     return super.mouseDragged(event, dragX, dragY);
@@ -326,8 +319,7 @@ public final class RadialEditorScreen extends Screen {
   @Override
   public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
     if (this.dragging >= 0) {
-      this.dragging = -1;
-      this.persist();
+      this.dropItem();
       return true;
     }
     return super.mouseReleased(event);
