@@ -198,78 +198,80 @@ public final class RadialEditorScreen extends Screen {
     return dist >= FILL_INNER - 10.0 && dist <= FILL_OUTER + 12.0;
   }
 
+  /** Sector lookup resolution: 0.25 degrees per bin, well under one pixel. */
+  private static final int ANGLE_BINS = 1440;
+
   /**
-   * Angular span of one item's sector: from the midpoint to its previous
-   * neighbour round to the midpoint of its next one.
+   * One pass over the ring instead of one polygon per sector. Every pixel is
+   * classified by its own angle and takes the colour of the nearest icon's
+   * direction, so neighbouring sectors share their border exactly: separate
+   * polygons left 1-2 px seams wherever their edges were rounded differently.
    */
-  private double[] boundsOf(int index) {
+  private void drawFills(GuiGraphicsExtractor graphics, int hovered) {
     int n = this.items.size();
     if (n == 0) {
-      return new double[] {0.0, 0.0};
+      return;
     }
-    if (n == 1) {
-      return new double[] {0.0, 360.0};
-    }
-    List<double[]> sorted = new ArrayList<>();
+    int[] colors = new int[n];
+    double[] angles = new double[n];
     for (int i = 0; i < n; i++) {
-      sorted.add(new double[] {norm(this.items.get(i).angle()), i});
+      RadialActions.Action action = RadialActions.byId(this.items.get(i).id());
+      int alpha = i == hovered || i == this.dragging ? 0x46 : 0x20;
+      colors[i] = action == null ? 0 : (alpha << 24) | (action.rgb() & 0xFFFFFF);
+      angles[i] = norm(this.items.get(i).angle());
     }
-    sorted.sort(Comparator.comparingDouble(a -> a[0]));
-    int at = 0;
-    for (int i = 0; i < sorted.size(); i++) {
-      if ((int) sorted.get(i)[1] == index) {
-        at = i;
-        break;
+    int[] owner = new int[ANGLE_BINS];
+    for (int bin = 0; bin < ANGLE_BINS; bin++) {
+      double at = (bin + 0.5) * (360.0 / ANGLE_BINS);
+      int best = 0;
+      double bestDiff = 361.0;
+      for (int i = 0; i < n; i++) {
+        double diff = Math.abs(signed(angles[i] - at));
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          best = i;
+        }
       }
+      owner[bin] = best;
     }
-    double self = sorted.get(at)[0];
-    double prev = at == 0 ? sorted.get(n - 1)[0] - 360.0 : sorted.get(at - 1)[0];
-    double next = at == n - 1 ? sorted.get(0)[0] + 360.0 : sorted.get(at + 1)[0];
-    return new double[] {(prev + self) / 2.0, (self + next) / 2.0};
-  }
 
-  /** One sector, drawn as a coarse pixel fan so it matches the transport menu. */
-  private void drawSector(GuiGraphicsExtractor graphics, double from, double to, int color) {
-    int steps = Math.max(2, (int) Math.ceil((to - from) / 2.0));
-    double[][] poly = new double[(steps + 1) * 2][];
-    int n = 0;
-    for (int i = 0; i <= steps; i++) {
-      double rad = Math.toRadians(from + (to - from) * i / (double) steps);
-      poly[n++] = new double[] {this.cx + Math.cos(rad) * FILL_INNER,
-          this.cy + Math.sin(rad) * FILL_INNER};
-    }
-    for (int i = steps; i >= 0; i--) {
-      double rad = Math.toRadians(from + (to - from) * i / (double) steps);
-      poly[n++] = new double[] {this.cx + Math.cos(rad) * FILL_OUTER,
-          this.cy + Math.sin(rad) * FILL_OUTER};
-    }
-    double minY = Double.MAX_VALUE;
-    double maxY = -Double.MAX_VALUE;
-    for (double[] p : poly) {
-      minY = Math.min(minY, p[1]);
-      maxY = Math.max(maxY, p[1]);
-    }
-    double[] xs = new double[poly.length];
     int px = 2;
-    int rowEnd = (int) Math.ceil(maxY);
-    for (int by = (int) Math.floor(minY); by < rowEnd; by += px) {
-      double scan = by + px / 2.0;
-      int count = 0;
-      for (int i = 0; i < poly.length; i++) {
-        double[] a = poly[i];
-        double[] b = poly[(i + 1) % poly.length];
-        if ((a[1] <= scan) == (b[1] <= scan)) {
+    int top = (int) Math.floor(this.cy - FILL_OUTER);
+    int bottom = (int) Math.ceil(this.cy + FILL_OUTER);
+    for (int by = top; by < bottom; by += px) {
+      double dy = by + px / 2.0 - this.cy;
+      double outerSq = FILL_OUTER * FILL_OUTER - dy * dy;
+      if (outerSq <= 0.0) {
+        continue;
+      }
+      double outer = Math.sqrt(outerSq);
+      int xStart = (int) Math.floor(this.cx - outer);
+      int xEnd = (int) Math.ceil(this.cx + outer);
+      int runStart = -1;
+      int runColor = 0;
+      for (int bx = xStart; bx <= xEnd; bx += px) {
+        double dx = bx + px / 2.0 - this.cx;
+        double dist = Math.sqrt(dx * dx + dy * dy);
+        int color = 0;
+        if (dist >= FILL_INNER && dist <= FILL_OUTER) {
+          int bin = (int) Math.floor(norm(Math.toDegrees(Math.atan2(dy, dx)))
+              / (360.0 / ANGLE_BINS));
+          if (bin >= ANGLE_BINS) {
+            bin = ANGLE_BINS - 1;
+          }
+          color = colors[owner[bin]];
+        }
+        if (color == runColor) {
           continue;
         }
-        xs[count++] = a[0] + (scan - a[1]) * (b[0] - a[0]) / (b[1] - a[1]);
-      }
-      java.util.Arrays.sort(xs, 0, count);
-      for (int i = 0; i + 1 < count; i += 2) {
-        int x0 = (int) Math.round(xs[i]);
-        int x1 = (int) Math.round(xs[i + 1]);
-        if (x1 > x0) {
-          graphics.fill(x0, by, x1, by + px, color);
+        if (runStart >= 0) {
+          graphics.fill(runStart, by, bx, by + px, runColor);
         }
+        runStart = color == 0 ? -1 : bx;
+        runColor = color;
+      }
+      if (runStart >= 0) {
+        graphics.fill(runStart, by, xEnd, by + px, runColor);
       }
     }
   }
@@ -402,15 +404,7 @@ public final class RadialEditorScreen extends Screen {
     int hovered = this.itemAt(mouseX, mouseY);
     // Sector fills stay on screen: every placed action shows the area it owns,
     // and the one under the cursor or being dragged lights up.
-    for (int i = 0; i < this.items.size(); i++) {
-      RadialActions.Action action = RadialActions.byId(this.items.get(i).id());
-      if (action == null) {
-        continue;
-      }
-      double[] bounds = this.boundsOf(i);
-      int alpha = i == hovered || i == this.dragging ? 0x46 : 0x20;
-      this.drawSector(graphics, bounds[0], bounds[1], (alpha << 24) | (action.rgb() & 0xFFFFFF));
-    }
+    this.drawFills(graphics, hovered);
     for (int i = 0; i < this.items.size(); i++) {
       RadialLayout.Item item = this.items.get(i);
       RadialActions.Action action = RadialActions.byId(item.id());
