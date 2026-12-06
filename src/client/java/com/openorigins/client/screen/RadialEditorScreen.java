@@ -32,12 +32,12 @@ public final class RadialEditorScreen extends Screen {
   private static final double FILL_OUTER = RING_R + ICON / 2.0 + 6.0;
   private final List<RadialLayout.Item> items = new ArrayList<>();
   private CatalogList catalog;
-  /** Rotation of slot 0, taken from the saved layout when the editor opens. */
-  private double ringOffset;
   private int dragging = -1;
   /** True while the empty ring is being spun to rotate the whole menu. */
   private boolean rotating;
   private double rotateLast;
+  /** Turn accumulated by the current spin, so the release can snap it once. */
+  private double rotateSum;
   private double cx;
   private double cy;
 
@@ -49,7 +49,6 @@ public final class RadialEditorScreen extends Screen {
   protected void init() {
     this.items.clear();
     this.items.addAll(RadialLayout.items());
-    this.loadSlots();
     this.cx = CAT_W + (this.width - CAT_W) / 2.0;
     this.cy = this.height / 2.0 + 4;
 
@@ -64,7 +63,6 @@ public final class RadialEditorScreen extends Screen {
           RadialLayout.reset();
           this.items.clear();
           this.items.addAll(RadialLayout.items());
-          this.loadSlots();
           this.refreshCatalog();
         }).bounds(6, this.height - 50, buttonW, 20).build());
     this.addRenderableWidget(Button.builder(
@@ -101,78 +99,74 @@ public final class RadialEditorScreen extends Screen {
   }
 
   /**
-   * Reads the saved layout as list order and puts it on even slots: a slot per
-   * item, 360/N apart. The first saved angle becomes slot 0, so a ring that is
-   * already spread evenly does not rotate just because the editor opened.
+   * Every icon sits wherever it was dropped: a 15 degree grid gives 24 spots,
+   * so two buttons can share the bottom of the ring instead of being forced
+   * onto opposite slots. Only the icon under the cursor moves.
    */
-  private void loadSlots() {
-    this.dragging = -1;
+  private static final double SNAP_DEG = 15.0;
+
+  private static double snap(double angle) {
+    return norm(Math.round(norm(angle) / SNAP_DEG) * SNAP_DEG);
+  }
+
+  /** Midpoint of the widest empty stretch, so a new icon lands in free space. */
+  private double freeAngle() {
     if (this.items.isEmpty()) {
-      this.ringOffset = 0.0;
-      this.persist();
+      return 180.0;
+    }
+    List<Double> angles = new ArrayList<>();
+    for (RadialLayout.Item item : this.items) {
+      angles.add(norm(item.angle()));
+    }
+    angles.sort(Comparator.naturalOrder());
+    double bestGap = -1.0;
+    double bestMid = 180.0;
+    for (int i = 0; i < angles.size(); i++) {
+      double from = angles.get(i);
+      double to = i == angles.size() - 1 ? angles.get(0) + 360.0 : angles.get(i + 1);
+      double gap = to - from;
+      if (gap > bestGap) {
+        bestGap = gap;
+        bestMid = norm(from + gap / 2.0);
+      }
+    }
+    return bestMid;
+  }
+
+  /** The dragged icon follows the cursor; nothing else on the ring moves. */
+  private void dragItem(int index, double angle) {
+    if (index < 0 || index >= this.items.size()) {
       return;
     }
-    this.items.sort(Comparator.comparingDouble((RadialLayout.Item item) -> norm(item.angle())));
-    this.ringOffset = norm(this.items.get(0).angle());
-    this.applySlots();
+    this.items.set(index, new RadialLayout.Item(this.items.get(index).id(), norm(angle)));
+  }
+
+  /** Ends a drag: the icon settles on the nearest 15 degree mark. */
+  private void dropItem() {
+    if (this.dragging < 0 || this.dragging >= this.items.size()) {
+      this.dragging = -1;
+      return;
+    }
+    RadialLayout.Item item = this.items.get(this.dragging);
+    this.items.set(this.dragging, new RadialLayout.Item(item.id(), snap(item.angle())));
+    this.dragging = -1;
     this.persist();
   }
 
-  private double slotAngle(int index) {
-    int n = Math.max(1, this.items.size());
-    return norm(this.ringOffset + 360.0 * index / n);
-  }
-
-  /** Puts every item on its own slot; nothing can overlap or drift apart. */
-  private void applySlots() {
+  /** Turns the whole menu by {@code delta}, keeping the relative layout. */
+  private void rotateBy(double delta) {
     for (int i = 0; i < this.items.size(); i++) {
-      this.items.set(i, new RadialLayout.Item(this.items.get(i).id(), slotAngle(i)));
+      RadialLayout.Item item = this.items.get(i);
+      this.items.set(i, new RadialLayout.Item(item.id(), norm(item.angle() + delta)));
     }
   }
 
-  /** Slot under the cursor: the insertion index of a sortable list, on a ring. */
-  private int slotAt(double angle) {
-    int n = Math.max(1, this.items.size());
-    double step = 360.0 / n;
-    double from = norm(norm(angle) - this.ringOffset);
-    int index = (int) Math.round(from / step) % n;
-    return index < 0 ? index + n : index;
-  }
-
-  /**
-   * Sortable-list semantics bent into a circle: the dragged item leaves its
-   * slot and follows the cursor, and the item whose slot the cursor reaches
-   * takes the vacated slot in one jump. A neighbour never creeps away
-   * gradually: it holds its place until the dragged item lands on it.
-   */
-  private void dragItem(int index, double angle) {
-    int n = this.items.size();
-    if (n == 0) {
-      return;
-    }
-    // Only the two items involved trade slots: the one the cursor reached drops
-    // into the dragged item's vacated slot. Insert-and-shift would move every
-    // icon between them, and at the 360/0 seam that reads as the whole ring
-    // turning once, which is exactly what a swap avoids.
-    int target = this.slotAt(angle);
-    if (target != index) {
-      java.util.Collections.swap(this.items, index, target);
-      this.dragging = target;
-    }
-    int at = this.dragging;
-    this.applySlots();
-    // The dragged item alone is off its slot: it hangs under the cursor until
-    // it is dropped, so the other icons can be compared against it.
-    this.items.set(at, new RadialLayout.Item(this.items.get(at).id(), norm(angle)));
-  }
-
-  /** Ends a drag: the item settles into the slot it was dropped on. */
-  private void dropItem() {
-    if (this.dragging < 0) {
-      return;
-    }
-    this.dragging = -1;
-    this.applySlots();
+  /** Spinning is free while dragging; on release the whole turn snaps once. */
+  private void finishRotate() {
+    this.rotating = false;
+    double target = Math.round(this.rotateSum / SNAP_DEG) * SNAP_DEG;
+    this.rotateBy(target - this.rotateSum);
+    this.rotateSum = 0.0;
     this.persist();
   }
 
@@ -303,8 +297,7 @@ public final class RadialEditorScreen extends Screen {
   }
 
   private void add(RadialActions.Action action) {
-    this.items.add(new RadialLayout.Item(action.id(), 0.0));
-    this.applySlots();
+    this.items.add(new RadialLayout.Item(action.id(), snap(this.freeAngle())));
     this.persist();
     this.refreshCatalog();
   }
@@ -317,7 +310,6 @@ public final class RadialEditorScreen extends Screen {
       if (event.button() == VersionCompat.mouseRight()) {
         this.items.remove(hit);
         this.dragging = -1;
-        this.applySlots();
         this.persist();
         this.refreshCatalog();
         return true;
@@ -332,6 +324,7 @@ public final class RadialEditorScreen extends Screen {
         && this.inRing(event.x(), event.y())) {
       this.rotating = true;
       this.rotateLast = this.angleAt(event.x(), event.y());
+      this.rotateSum = 0.0;
       return true;
     }
     return super.mouseClicked(event, doubleClick);
@@ -347,9 +340,10 @@ public final class RadialEditorScreen extends Screen {
     if (this.rotating) {
       double angle = this.angleAt(event.x(), event.y());
       // Accumulate: a full turn must keep turning, not wrap back.
-      this.ringOffset = norm(this.ringOffset + signed(angle - this.rotateLast));
+      double delta = signed(angle - this.rotateLast);
       this.rotateLast = angle;
-      this.applySlots();
+      this.rotateSum += delta;
+      this.rotateBy(delta);
       return true;
     }
     return super.mouseDragged(event, dragX, dragY);
@@ -362,11 +356,7 @@ public final class RadialEditorScreen extends Screen {
       return true;
     }
     if (this.rotating) {
-      // Locked on release: the wheel only rests on whole 90 degree turns.
-      this.rotating = false;
-      this.ringOffset = norm(Math.round(this.ringOffset / 90.0) * 90.0);
-      this.applySlots();
-      this.persist();
+      this.finishRotate();
       return true;
     }
     return super.mouseReleased(event);
@@ -392,12 +382,18 @@ public final class RadialEditorScreen extends Screen {
       graphics.fill(px, py, px + 1, py + 1, 0x40FFFFFF);
     }
 
-    // Cardinal marks: a released wheel locks onto these four turns only.
-    for (int deg = 0; deg < 360; deg += 90) {
+    // Snap marks: icons and the wheel rest on these 15 degree steps, with the
+    // four cardinal turns drawn brighter so "straight down" is easy to hit.
+    for (int deg = 0; deg < 360; deg += 15) {
       double rad = Math.toRadians(deg);
       int px = (int) Math.round(this.cx + Math.cos(rad) * (RING_R + 12));
       int py = (int) Math.round(this.cy + Math.sin(rad) * (RING_R + 12));
-      graphics.fill(px - 1, py - 1, px + 2, py + 2, 0xA0FFFFFF);
+      boolean cardinal = deg % 90 == 0;
+      graphics.fill(px, py, px + 1, py + 1, cardinal ? 0xA0FFFFFF : 0x50FFFFFF);
+      if (cardinal) {
+        graphics.fill(px - 1, py, px + 2, py + 1, 0xA0FFFFFF);
+        graphics.fill(px, py - 1, px + 1, py + 2, 0xA0FFFFFF);
+      }
     }
 
     Component title = Component.translatable("menu.openorigins.radial_editor.ring_title");
