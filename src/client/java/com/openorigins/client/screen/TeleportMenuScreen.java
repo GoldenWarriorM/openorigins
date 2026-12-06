@@ -625,11 +625,10 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     double tcx = this.radialCx();
     extractor.text(this.font, this.title, (int) tcx - titleWidth / 2, 20, 0xFFFFFFFF);
     if (this.entries.length > 0) {
-      // Bottom-right corner: the screen bottom is clear there, while the
-      // centre row belongs to the hotbar and its item names.
+      // Bottom edge, centred on the screen.
       Component editHint = Component.translatable("menu.openorigins.teleport.edit_hint");
-      extractor.text(this.font, editHint, this.width - 8 - this.font.width(editHint),
-          this.height - 14, 0xFF9AA3AE);
+      extractor.text(this.font, editHint, this.width / 2 - this.font.width(editHint) / 2,
+          this.height - 12, 0xFF9AA3AE);
     }
     if (this.panelCount > 0) {
       Component header = Component.translatable("menu.openorigins.homes.title");
