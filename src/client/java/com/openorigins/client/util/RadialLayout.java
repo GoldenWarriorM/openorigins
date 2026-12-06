@@ -21,13 +21,10 @@ public final class RadialLayout {
 
   public record Item(String id, double angle) {}
 
+  /** Two buttons: Spawn on the left, Home Realm on the right. */
   private static final List<Item> DEFAULTS = List.of(
-      new Item("auction", 180.0),
-      new Item("realm", 240.0),
-      new Item("badges", 300.0),
-      new Item("wardrobe", 0.0),
-      new Item("realm_tp", 60.0),
-      new Item("spawn", 120.0));
+      new Item("realm_tp", 0.0),
+      new Item("spawn", 180.0));
 
   private static List<Item> items;
 
