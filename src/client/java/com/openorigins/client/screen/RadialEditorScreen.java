@@ -1,5 +1,6 @@
 package com.openorigins.client.screen;
 
+import com.openorigins.client.util.HomeInfoCache;
 import com.openorigins.client.util.RadialActions;
 import com.openorigins.client.util.RadialCustom;
 import com.openorigins.client.util.RadialLayout;
@@ -667,7 +668,16 @@ public final class RadialEditorScreen extends Screen {
       int y = this.getContentY() + 3;
       if (this.action == null) {
         Component name = Component.translatable("menu.openorigins.radial_editor.custom");
-        graphics.text(mc.font, "+", x, y, 0xFF7CFC9B);
+        // The pack's own "add" cell from the homes panel, so a new custom button
+        // looks like every other empty slot on the server.
+        var add = ServerPackIcons.get(HomeInfoCache.PLUS_ICON);
+        if (add.isPresent()) {
+          ServerPackIcons.LoadedIcon li = add.get();
+          VersionCompat.blitFull(graphics, li.textureId(), x, y, 0.0F, 0.0F, ROW_ICON, ROW_ICON,
+              li.width(), li.height(), li.width(), li.height());
+        } else {
+          graphics.text(mc.font, "+", x, y, 0xFF7CFC9B);
+        }
         graphics.text(mc.font, name, x + ROW_ICON + 6, y, hovered ? 0xFFFFFF80 : 0xFFDDDDDD);
         Component hint = Component.translatable("menu.openorigins.radial_editor.custom_hint");
         graphics.text(mc.font, hint, x + ROW_ICON + 6, y + 10, 0xFF808080);
