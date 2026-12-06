@@ -137,21 +137,23 @@ public final class RadialEditorScreen extends Screen {
   }
 
   /**
-   * Sortable-list semantics bent into a circle, the way a vertical menu does it
-   * (SortableJS and plain pointer-event reorder lists): the dragged item leaves
-   * its place and follows the cursor, the slot it is over opens up, and the
-   * items in between shift by exactly one. A neighbour never creeps away
-   * gradually: it stays put until the dragged item takes its slot.
+   * Sortable-list semantics bent into a circle: the dragged item leaves its
+   * slot and follows the cursor, and the item whose slot the cursor reaches
+   * takes the vacated slot in one jump. A neighbour never creeps away
+   * gradually: it holds its place until the dragged item lands on it.
    */
   private void dragItem(int index, double angle) {
     int n = this.items.size();
     if (n == 0) {
       return;
     }
+    // Only the two items involved trade slots: the one the cursor reached drops
+    // into the dragged item's vacated slot. Insert-and-shift would move every
+    // icon between them, and at the 360/0 seam that reads as the whole ring
+    // turning once, which is exactly what a swap avoids.
     int target = this.slotAt(angle);
     if (target != index) {
-      RadialLayout.Item moved = this.items.remove(index);
-      this.items.add(target, moved);
+      java.util.Collections.swap(this.items, index, target);
       this.dragging = target;
     }
     int at = this.dragging;
