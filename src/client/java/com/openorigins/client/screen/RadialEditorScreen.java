@@ -495,10 +495,15 @@ public final class RadialEditorScreen extends Screen {
       float aspect = li.width() / (float) li.height();
       int dw = size;
       int dh = size;
-      if (aspect >= 1.0F) {
-        dh = Math.max(1, Math.round(size / aspect));
-      } else {
-        dw = Math.max(1, Math.round(size * aspect));
+      // Nearly square art fills the square button: the pack's 42x38 panels
+      // otherwise leave side gaps and read as a wide rectangle. Clearly wider
+      // or taller art keeps its own shape instead of being squashed flat.
+      if (aspect > 1.25F || aspect < 0.8F) {
+        if (aspect >= 1.0F) {
+          dh = Math.max(1, Math.round(size / aspect));
+        } else {
+          dw = Math.max(1, Math.round(size * aspect));
+        }
       }
       int dx = x + (size - dw) / 2;
       int dy = y + (size - dh) / 2;

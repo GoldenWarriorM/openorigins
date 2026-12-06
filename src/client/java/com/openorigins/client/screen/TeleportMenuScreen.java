@@ -1158,10 +1158,14 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
       float aspect = this.texW / (float) this.texH;
       int dw = this.getWidth();
       int dh = this.getHeight();
-      if (aspect >= 1.0F) {
-        dh = Math.max(1, Math.round(dw / aspect));
-      } else {
-        dw = Math.max(1, Math.round(dh * aspect));
+      // Nearly square art fills the square button (the pack ships 42x38
+      // panels, which would otherwise sit as a wide rectangle in the frame).
+      if (aspect > 1.25F || aspect < 0.8F) {
+        if (aspect >= 1.0F) {
+          dh = Math.max(1, Math.round(dw / aspect));
+        } else {
+          dw = Math.max(1, Math.round(dh * aspect));
+        }
       }
       int dx = this.getX() + (this.getWidth() - dw) / 2;
       int dy = this.getY() + (this.getHeight() - dh) / 2;
