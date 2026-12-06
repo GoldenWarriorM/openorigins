@@ -52,6 +52,7 @@ public final class RadialEditorScreen extends Screen {
   protected void init() {
     this.items.clear();
     this.items.addAll(RadialLayout.items());
+    this.normalizeSpacing();
     this.cx = CAT_W + (this.width - CAT_W) / 2.0;
     this.cy = this.height / 2.0 + 4;
 
@@ -114,6 +115,60 @@ public final class RadialEditorScreen extends Screen {
     return norm(Math.round(norm(angle) / SNAP_DEG) * SNAP_DEG);
   }
 
+  /**
+   * Shortest angle that keeps two 44 px icons apart on this ring, rounded up to
+   * the 15 degree grid: 15 degrees is a free position, not a free overlap.
+   */
+  private static double minGap() {
+    double chord = (ICON + 6) / 2.0;
+    double deg = 2.0 * Math.toDegrees(Math.asin(Math.min(1.0, chord / RING_R)));
+    return Math.max(SNAP_DEG, Math.ceil(deg / SNAP_DEG) * SNAP_DEG);
+  }
+
+  /** Nearest spot to {@code wanted} that clears every other icon. */
+  private double fitAngle(double wanted, int ignore) {
+    double gap = minGap();
+    double base = norm(wanted);
+    int steps = (int) Math.round(360.0 / SNAP_DEG);
+    for (int step = 0; step <= steps / 2; step++) {
+      for (int sign = 0; sign < (step == 0 ? 1 : 2); sign++) {
+        double candidate = norm(base + (sign == 0 ? 1 : -1) * step * SNAP_DEG);
+        if (this.clears(candidate, ignore, gap)) {
+          return candidate;
+        }
+      }
+    }
+    return base;
+  }
+
+  private boolean clears(double angle, int ignore, double gap) {
+    for (int i = 0; i < this.items.size(); i++) {
+      if (i == ignore) {
+        continue;
+      }
+      if (Math.abs(signed(this.items.get(i).angle() - angle)) < gap) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** Pushes apart only the icons a saved layout left on top of each other. */
+  private void normalizeSpacing() {
+    boolean changed = false;
+    for (int i = 0; i < this.items.size(); i++) {
+      if (this.clears(this.items.get(i).angle(), i, minGap())) {
+        continue;
+      }
+      RadialLayout.Item item = this.items.get(i);
+      this.items.set(i, new RadialLayout.Item(item.id(), this.fitAngle(item.angle(), i)));
+      changed = true;
+    }
+    if (changed) {
+      this.persist();
+    }
+  }
+
   /** Midpoint of the widest empty stretch, so a new icon lands in free space. */
   private double freeAngle() {
     if (this.items.isEmpty()) {
@@ -153,7 +208,8 @@ public final class RadialEditorScreen extends Screen {
       return;
     }
     RadialLayout.Item item = this.items.get(this.dragging);
-    this.items.set(this.dragging, new RadialLayout.Item(item.id(), snap(item.angle())));
+    double angle = this.fitAngle(snap(item.angle()), this.dragging);
+    this.items.set(this.dragging, new RadialLayout.Item(item.id(), angle));
     this.dragging = -1;
     this.persist();
   }
@@ -304,7 +360,10 @@ public final class RadialEditorScreen extends Screen {
   }
 
   private void add(RadialActions.Action action) {
-    this.items.add(new RadialLayout.Item(action.id(), snap(this.freeAngle())));
+    this.items.add(new RadialLayout.Item(action.id(), 0.0));
+    int index = this.items.size() - 1;
+    this.items.set(index,
+        new RadialLayout.Item(action.id(), this.fitAngle(this.freeAngle(), index)));
     this.persist();
     this.refreshCatalog();
   }
