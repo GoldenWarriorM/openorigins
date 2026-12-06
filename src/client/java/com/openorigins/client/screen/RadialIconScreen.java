@@ -236,8 +236,17 @@ public final class RadialIconScreen extends Screen {
             hovered ? 0xFFFFFF80 : 0xFFDDDDDD);
       }
       if (current) {
-        graphics.text(mc.font, "✓", this.getContentX() + this.getContentWidth() - 12,
-            this.getContentY() + 8, 0xFF7CFC9B);
+        // Drawn, not typed: the default font falls back to a squashed glyph for
+        // the checkmark character.
+        int cx = this.getContentX() + this.getContentWidth() - 16;
+        int cy = this.getContentY() + 6;
+        int mark = 0xFF7CFC9B;
+        for (int i = 0; i < 3; i++) {
+          graphics.fill(cx + i, cy + 4 + i, cx + i + 1, cy + 6 + i, mark);
+        }
+        for (int i = 0; i < 5; i++) {
+          graphics.fill(cx + 2 + i, cy + 7 - i, cx + 3 + i, cy + 9 - i, mark);
+        }
       }
     }
   }
