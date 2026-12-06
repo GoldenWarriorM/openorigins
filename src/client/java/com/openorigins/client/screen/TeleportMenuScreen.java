@@ -28,20 +28,21 @@ import net.minecraft.resources.Identifier;
 public class TeleportMenuScreen extends Screen implements HomePanelHost {
   /** {@code tile} picks one tile out of a pack sprite sheet ({x, y, w, h}), or
    *  null for the whole texture. */
-  private record Entry(String labelKey, String command, double angleDeg, String packPath, int yOff,
-      int rgb, int[] tile, String overlayPath) {
-    Entry(String labelKey, String command, double angleDeg, String packPath, int yOff, int rgb) {
-      this(labelKey, command, angleDeg, packPath, yOff, rgb, null, null);
+  private record Entry(String labelKey, String command, boolean isTeleport, double angleDeg,
+      String packPath, int yOff, int rgb, int[] tile, String overlayPath) {
+    Entry(String labelKey, String command, boolean isTeleport, double angleDeg, String packPath,
+        int yOff, int rgb) {
+      this(labelKey, command, isTeleport, angleDeg, packPath, yOff, rgb, null, null);
     }
 
-    Entry(String labelKey, String command, double angleDeg, String packPath, int yOff, int rgb,
-        int[] tile) {
-      this(labelKey, command, angleDeg, packPath, yOff, rgb, tile, null);
+    Entry(String labelKey, String command, boolean isTeleport, double angleDeg, String packPath,
+        int yOff, int rgb, int[] tile) {
+      this(labelKey, command, isTeleport, angleDeg, packPath, yOff, rgb, tile, null);
     }
 
     static Entry of(com.openorigins.client.util.RadialActions.Action action, double angleDeg) {
-      return new Entry(action.labelKey(), action.command(), angleDeg, action.packPath(),
-          action.yOff(), action.rgb(), action.tile(), action.overlayPath());
+      return new Entry(action.labelKey(), action.command(), action.isTeleport(), angleDeg,
+          action.packPath(), action.yOff(), action.rgb(), action.tile(), action.overlayPath());
     }
   }
 
@@ -308,11 +309,11 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
         this.addRenderableWidget(new PackIconButton(x, y, ICON_SIZE,
             Component.translatable(entry.labelKey), li.textureId(), li.width(), li.height(),
             overlay, () -> {
-              this.activate(entry.command, "icon");
+              this.activate(entry, "icon");
             }, (mx, my) -> this.entryAt(mx, my) == entry && this.sectorClicksEnabled()));
       } else {
         this.addRenderableWidget(Button.builder(Component.translatable(entry.labelKey), button -> {
-          this.activate(entry.command, "icon");
+          this.activate(entry, "icon");
         }).bounds(x, y, 96, 20).build());
       }
     }
@@ -663,16 +664,29 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     return null;
   }
 
-  /** Runs a radial command, held when a background fetch is in flight. */
-  private void activate(String command, String source) {
+  /**
+   * Runs a radial command. Teleports go through the background queue, so they
+   * never race an answer window; chest-UI commands are sent at once, outside
+   * the queue, because waiting behind a fetch only delays the menu the player
+   * asked for.
+   */
+  private void activate(Entry entry, String source) {
     if (this.minecraft == null || this.minecraft.player == null) {
       this.onClose();
       return;
     }
+    String command = entry.command();
     if (!CommandDebounce.accept(command)) {
       return;
     }
-    com.openorigins.client.util.DebugLog.info("[homes] {} '{}' clicked", source, command);
+    com.openorigins.client.util.DebugLog.info("[homes] {} '{}' clicked (teleport={})", source,
+        command, entry.isTeleport());
+    if (!entry.isTeleport()) {
+      this.minecraft.player.connection.sendCommand(command);
+      com.openorigins.client.util.OutboxStats.record("menu /" + command);
+      this.onClose();
+      return;
+    }
     if (com.openorigins.client.util.BackgroundMenu.sendOrQueueUserCommand(command)) {
       this.onClose();
     } else {
@@ -747,7 +761,7 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
             "[homes] click ({}, {}) sector='{}' widget={}", (int) event.x(), (int) event.y(),
             entry.command(), over);
         if (!over) {
-          this.activate(entry.command(), "sector");
+          this.activate(entry, "sector");
           return true;
         }
       }
@@ -1100,7 +1114,7 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     public void onClick(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
       Entry entry = TeleportMenuScreen.this.entryAt(event.x(), event.y());
       if (entry != null) {
-        TeleportMenuScreen.this.activate(entry.command(), "sector");
+        TeleportMenuScreen.this.activate(entry, "sector");
       }
     }
 
