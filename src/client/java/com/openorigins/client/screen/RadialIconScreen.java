@@ -1,5 +1,6 @@
 package com.openorigins.client.screen;
 
+import com.openorigins.client.util.IconImport;
 import com.openorigins.client.util.RadialActions;
 import com.openorigins.client.util.RadialCustom;
 import com.openorigins.client.util.UserIcons;
@@ -44,9 +45,15 @@ public final class RadialIconScreen extends Screen {
     UserIcons.clearCache();
     int top = 52;
     int x = (this.width - LIST_W) / 2;
-    this.list = new IconList(this.minecraft, LIST_W, this.height - top - 60, top, ROW_H);
+    this.list = new IconList(this.minecraft, LIST_W, this.height - top - 88, top, ROW_H);
     this.list.setX(x);
     this.addRenderableWidget(this.list);
+
+    // Import sits on its own row: it is the way in for anyone who has no PNG
+    // in the folder yet.
+    this.addRenderableWidget(Button.builder(
+        Component.translatable("menu.openorigins.icon_picker.browse"), b -> this.browse())
+        .bounds(x, this.height - 66, LIST_W, 20).build());
 
     int buttonW = (LIST_W - 16) / 3;
     this.addRenderableWidget(Button.builder(
@@ -62,6 +69,17 @@ public final class RadialIconScreen extends Screen {
         b -> this.back()).bounds(x + (buttonW + 8) * 2, this.height - 44, buttonW, 20).build());
 
     this.refresh();
+  }
+
+  /** Native picker, then the imported PNG becomes this button's icon. */
+  private void browse() {
+    IconImport.pick(name -> {
+      if (name == null || this.minecraft == null || this.minecraft.gui.screen() != this) {
+        return;
+      }
+      RadialCustom.setIcon(this.actionId, name);
+      this.refresh();
+    });
   }
 
   private void refresh() {

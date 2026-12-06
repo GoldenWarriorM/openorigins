@@ -80,6 +80,7 @@
   "menu.openorigins.radial_editor.custom_hint": "Any command, your own icon",
   "menu.openorigins.icon_picker.title": "Pick an icon",
   "menu.openorigins.icon_picker.default": "Pack icon",
+  "menu.openorigins.icon_picker.browse": "Browse for a PNG…",
   "menu.openorigins.icon_picker.folder": "Open folder",
   "menu.openorigins.icon_picker.done": "Done",
   "menu.openorigins.icon_picker.empty": "No PNG files in the folder yet",
