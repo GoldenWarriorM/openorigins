@@ -18,8 +18,10 @@ import net.minecraft.network.chat.Component;
  * player's PNG folder. The same form edits and deletes an existing button.
  */
 public final class RadialCustomScreen extends Screen {
-  private static final int W = 300;
+  private static final int W = 380;
   private static final int ROW = 26;
+  /** Label column: wide enough for "Command" plus the field's own margin. */
+  private static final int LABEL_W = 112;
 
   private final RadialCustom.Button existing;
   private EditBox nameBox;
@@ -48,13 +50,13 @@ public final class RadialCustomScreen extends Screen {
     int x = (this.width - W) / 2;
     int y = this.height / 2 - 96;
 
-    this.nameBox = new EditBox(this.font, x + 90, y + 14, W - 90, 18,
+    this.nameBox = new EditBox(this.font, x + LABEL_W, y + 14, W - LABEL_W, 18,
         Component.translatable("menu.openorigins.custom.name"));
     this.nameBox.setMaxLength(32);
     this.nameBox.setValue(this.existing == null ? "" : this.existing.label());
     this.addRenderableWidget(this.nameBox);
 
-    this.commandBox = new EditBox(this.font, x + 90, y + 14 + ROW, W - 90, 18,
+    this.commandBox = new EditBox(this.font, x + LABEL_W, y + 14 + ROW, W - LABEL_W, 18,
         Component.translatable("menu.openorigins.custom.command"));
     this.commandBox.setMaxLength(96);
     this.commandBox.setValue(this.existing == null ? "" : this.existing.command());
@@ -63,12 +65,12 @@ public final class RadialCustomScreen extends Screen {
     this.addRenderableWidget(Button.builder(this.teleportLabel(), b -> {
       this.teleport = !this.teleport;
       b.setMessage(this.teleportLabel());
-    }).bounds(x + 90, y + 14 + ROW * 2, W - 90, 20).build());
+    }).bounds(x + LABEL_W, y + 14 + ROW * 2, W - LABEL_W, 20).build());
 
     this.addRenderableWidget(Button.builder(Component.literal("<"), b -> this.cycleIcon(-1))
-        .bounds(x + 90, y + 14 + ROW * 3, 20, 20).build());
+        .bounds(x + LABEL_W, y + 14 + ROW * 3, 20, 20).build());
     this.addRenderableWidget(Button.builder(Component.literal(">"), b -> this.cycleIcon(1))
-        .bounds(x + 90 + (W - 90) - 20, y + 14 + ROW * 3, 20, 20).build());
+        .bounds(x + W - 20, y + 14 + ROW * 3, 20, 20).build());
 
     int half = (W - 8) / 2;
     this.addRenderableWidget(Button.builder(Component.translatable("menu.openorigins.custom.save"),
@@ -159,7 +161,7 @@ public final class RadialCustomScreen extends Screen {
         y + 19 + ROW * 3, 0xFFBFC6D2);
 
     String icon = this.selectedIcon();
-    int ix = x + 90 + 26;
+    int ix = x + LABEL_W + 26;
     int iy = y + 14 + ROW * 3;
     if (icon == null) {
       Component none = Component.translatable("menu.openorigins.custom.icon_none");
@@ -176,8 +178,7 @@ public final class RadialCustomScreen extends Screen {
 
     Component hint = Component.translatable("menu.openorigins.custom.teleport_hint");
     graphics.text(this.font, hint, x, y + 14 + ROW * 3 + 26, 0xFF808080);
-    Component files = Component.translatable("menu.openorigins.custom.icon_hint",
-        UserIcons.folder().toString());
+    Component files = Component.translatable("menu.openorigins.custom.icon_hint");
     graphics.text(this.font, files, x, y + 14 + ROW * 3 + 38, 0xFF808080);
   }
 
