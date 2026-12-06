@@ -168,6 +168,25 @@ class MenuStateScenarioTest {
     assertTrue(state.ownedWindows().isEmpty());
   }
 
+  /**
+   * 2026-12-06: the join-time /navigator worlds answer is titled with the pack's
+   * glyph font around the player's name, so the ASCII check alone took it for a
+   * container and "Open Worlds" popped in front of the player.
+   */
+  @Test
+  void glyphTitleWithAPlayerNameIsStillOurAnswer() {
+    String title = "\uEFF3\u0010\uEFF5GoldenWarriorM\uEFF6\uEFF5";
+    assertFalse(MenuState.readableTitle(title));
+    assertTrue(MenuState.readableTitle("Large Chest"));
+    assertTrue(MenuState.readableTitle("Storage 2"));
+
+    MenuState state = fetchSent("navigator worlds");
+    MenuState.OpenFacts answer = new MenuState.OpenFacts(2, title, true,
+        MenuState.readableTitle(title), false, true);
+    MenuState.OpenDecision decision = state.onOpen(answer, T0 + 1000);
+    assertEquals(MenuState.Verdict.SWALLOW, decision.verdict());
+  }
+
   /** A second open while ours is captured drops our claim without closing it. */
   @Test
   void replacedWindowLeavesNoClaim() {

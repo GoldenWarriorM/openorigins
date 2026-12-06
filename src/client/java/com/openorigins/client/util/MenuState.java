@@ -452,6 +452,32 @@ final class MenuState {
     titles.add(title);
   }
 
+  /**
+   * Readable ASCII words in a title mean a real container ("Large Chest"), so
+   * its window is the player's, never ours. A title drawn with the pack's glyph
+   * font is not readable even when it embeds plain letters: on 2026-12-06 the
+   * join-time /navigator worlds answer was titled with glyphs around
+   * "GoldenWarriorM", the ASCII check alone took it for a container and the
+   * "Open Worlds" menu popped in front of the player.
+   */
+  static boolean readableTitle(String title) {
+    if (title == null) {
+      return false;
+    }
+    boolean glyphs = false;
+    boolean words = false;
+    for (int i = 0; i < title.length(); i++) {
+      char c = title.charAt(i);
+      if (c < 0x20 || (c >= 0x7F && c <= 0x9F) || (c >= 0xE000 && c <= 0xF8FF)) {
+        glyphs = true;
+      } else if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')
+          || (c >= '0' && c <= '9')) {
+        words = true;
+      }
+    }
+    return words && !glyphs;
+  }
+
   private boolean titleKnownFor(String command, String title) {
     if (command == null || title == null) {
       return false;

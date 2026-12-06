@@ -527,7 +527,7 @@ public final class BackgroundMenu {
     Minecraft mc = Minecraft.getInstance();
     boolean playerPresent = mc != null && mc.player != null;
     MenuState.OpenDecision decision = state.onOpen(new MenuState.OpenFacts(id, titleStr,
-        isGenericRows(packet.getType()), looksUserFacing(titleStr),
+        isGenericRows(packet.getType()), MenuState.readableTitle(titleStr),
         playerPresent && openContainerScreenShown(mc), playerPresent), now);
     switch (decision.verdict()) {
       case CLOSE_LATE_ANSWER -> {
@@ -653,17 +653,6 @@ public final class BackgroundMenu {
         || type == net.minecraft.world.inventory.MenuType.GENERIC_9x4
         || type == net.minecraft.world.inventory.MenuType.GENERIC_9x5
         || type == net.minecraft.world.inventory.MenuType.GENERIC_9x6;
-  }
-
-  /** Readable ASCII words in the title mean a user-facing container. */
-  private static boolean looksUserFacing(String titleStr) {
-    for (int i = 0; i < titleStr.length(); i++) {
-      char c = titleStr.charAt(i);
-      if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
-        return true;
-      }
-    }
-    return false;
   }
 
   /** Routes a full content packet to the background menu. */
