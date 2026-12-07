@@ -196,10 +196,24 @@ public final class RadialCustomScreen extends Screen {
     }
   }
 
+  /**
+   * The form sits on the project's usual translucent shade with a hairline
+   * border, like the editor's icon slots; it is drawn before the widgets, or a
+   * dark overlay would dim the fields and their labels.
+   */
   @Override
   public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
       float partialTick) {
     this.extractTransparentBackground(graphics);
+    int right = this.panelX + W;
+    int bottom = this.panelY + this.panelH;
+    graphics.fill(this.panelX, this.panelY, right, bottom, 0x60000000);
+    int edge = 0x40FFFFFF;
+    graphics.fill(this.panelX, this.panelY, right, this.panelY + 1, edge);
+    graphics.fill(this.panelX, bottom - 1, right, bottom, edge);
+    graphics.fill(this.panelX, this.panelY, this.panelX + 1, bottom, edge);
+    graphics.fill(right - 1, this.panelY, right, bottom, edge);
+    graphics.fill(this.panelX + PAD, this.panelY + 25, right - PAD, this.panelY + 26, edge);
   }
 
   @Override
@@ -207,23 +221,14 @@ public final class RadialCustomScreen extends Screen {
       float partialTick) {
     super.extractRenderState(graphics, mouseX, mouseY, partialTick);
 
-    int right = this.panelX + W;
-    int bottom = this.panelY + this.panelH;
-    graphics.fill(this.panelX, this.panelY, right, bottom, 0xD014171C);
-    int edge = 0xFF3A4152;
-    graphics.fill(this.panelX, this.panelY, right, this.panelY + 1, edge);
-    graphics.fill(this.panelX, bottom - 1, right, bottom, edge);
-    graphics.fill(this.panelX, this.panelY, this.panelX + 1, bottom, edge);
-    graphics.fill(right - 1, this.panelY, right, bottom, edge);
-
+    int edge = 0x40FFFFFF;
     Component title = this.getTitle();
     graphics.text(this.font, title, this.width / 2 - this.font.width(title) / 2,
         this.panelY + 10, 0xFFFFFFFF);
-    graphics.fill(this.panelX + PAD, this.panelY + 24, right - PAD, this.panelY + 25, edge);
 
     int labelX = this.panelX + PAD;
     int fieldX = this.panelX + PAD + LABEL_W;
-    int labelColor = 0xFFBFC6D2;
+    int labelColor = 0xFFFFFFFF;
     graphics.text(this.font, Component.translatable("menu.openorigins.custom.name"), labelX,
         this.contentY + 5, labelColor);
     graphics.text(this.font, Component.translatable("menu.openorigins.custom.command"), labelX,
@@ -233,7 +238,7 @@ public final class RadialCustomScreen extends Screen {
     graphics.text(this.font, Component.translatable("menu.openorigins.custom.icon"), labelX,
         iconY + 8, labelColor);
     // Slot behind the picture so an empty choice still reads as a field.
-    graphics.fill(fieldX, iconY + 1, fieldX + 24, iconY + 25, 0x80000000);
+    graphics.fill(fieldX, iconY + 1, fieldX + 24, iconY + 25, 0x60000000);
     graphics.fill(fieldX, iconY + 1, fieldX + 24, iconY + 2, edge);
     graphics.fill(fieldX, iconY + 24, fieldX + 24, iconY + 25, edge);
     graphics.fill(fieldX, iconY + 1, fieldX + 1, iconY + 25, edge);
@@ -250,7 +255,7 @@ public final class RadialCustomScreen extends Screen {
     }
 
     int hintY = this.contentY + ROW * 5;
-    int hintColor = 0xFF7A808A;
+    int hintColor = 0xFFAAAAAA;
     graphics.text(this.font, Component.translatable("menu.openorigins.custom.teleport_hint"),
         labelX, hintY, hintColor);
     graphics.text(this.font, Component.translatable("menu.openorigins.custom.icon_hint"),
