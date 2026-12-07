@@ -1,7 +1,6 @@
 package com.openorigins.client.screen;
 
 import com.openorigins.client.util.RadialPackIcons;
-import com.openorigins.client.util.ServerPackIcons;
 import com.openorigins.client.util.VersionCompat;
 import java.util.List;
 import java.util.function.Consumer;
@@ -180,13 +179,8 @@ public final class RadialPackIconScreen extends Screen {
           graphics.fill(x - 2, y - 2, x - 1, y + CELL - 2, mark);
           graphics.fill(x + CELL - 3, y - 2, x + CELL - 2, y + CELL - 2, mark);
         }
-        var icon = RadialPackIcons.icon(path);
-        if (icon.isPresent()) {
-          ServerPackIcons.LoadedIcon li = icon.get();
-          VersionCompat.blitFull(graphics, li.textureId(), x + (CELL - ICON) / 2,
-              y + (CELL - ICON) / 2, 0.0F, 0.0F, ICON, ICON, li.width(), li.height(),
-              li.width(), li.height());
-        }
+        RadialPackIcons.drawFitted(graphics, path, x + (CELL - ICON) / 2,
+            y + (CELL - ICON) / 2, ICON);
       }
     }
     if (this.maxScroll() > 0) {

@@ -4,7 +4,6 @@ import com.openorigins.client.util.IconImport;
 import com.openorigins.client.util.RadialCustom;
 import com.openorigins.client.util.RadialLayout;
 import com.openorigins.client.util.RadialPackIcons;
-import com.openorigins.client.util.ServerPackIcons;
 import com.openorigins.client.util.UserIcons;
 import com.openorigins.client.util.VersionCompat;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -202,12 +201,7 @@ public final class RadialCustomScreen extends Screen {
     int ix = x + LABEL_W;
     int iy = y + 14 + ROW * 3 + 2;
     if (this.iconPack != null && !this.iconPack.isBlank()) {
-      var pack = RadialPackIcons.icon(this.iconPack);
-      if (pack.isPresent()) {
-        ServerPackIcons.LoadedIcon li = pack.get();
-        VersionCompat.blitFull(graphics, li.textureId(), ix, iy, 0.0F, 0.0F, 16, 16,
-            li.width(), li.height(), li.width(), li.height());
-      }
+      RadialPackIcons.drawFitted(graphics, this.iconPack, ix, iy, 16);
     } else if (this.iconFile != null && !this.iconFile.isBlank()) {
       var loaded = UserIcons.get(this.iconFile);
       if (loaded.isPresent()) {

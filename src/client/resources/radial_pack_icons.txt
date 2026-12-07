@@ -164,7 +164,7 @@ textures/custom/ui/badge_icons/progress/start_farming.png
 textures/custom/ui/badge_icons/progress/stone_pickaxe.png
 textures/custom/ui/badge_icons/progress/trade.png
 textures/custom/ui/badge_icons/progress/visit_realm.png
-more 1329
+menus 319
 textures/custom_ui/transport_menu/button_adventure.png
 textures/custom_ui/transport_menu/button_balloon_blue.png
 textures/custom_ui/transport_menu/button_balloon_green.png
@@ -484,6 +484,7 @@ textures/custom/ui/badges/blank_button.png
 textures/custom/ui/badges/profile_add.png
 textures/custom/ui/badges/task_board_circle.png
 textures/custom/ui/badges/task_board_cross.png
+items 1010
 textures/custom/misc_items/acacia_sled.png
 textures/custom/misc_items/amaryllis.png
 textures/custom/misc_items/ancient_fern_seed.png

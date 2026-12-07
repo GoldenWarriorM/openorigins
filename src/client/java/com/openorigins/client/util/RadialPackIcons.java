@@ -46,7 +46,8 @@ public final class RadialPackIcons {
       "textures/custom/ui/badge_icons",
   };
 
-  private static final String[] EXTRA_DIRS = {
+  /** Screen furniture: buttons, navigation, portraits, panels. */
+  private static final String[] MENU_DIRS = {
       "textures/custom_ui/transport_menu",
       "textures/custom_ui/transport_realms_menu",
       "textures/custom_ui/menus/navigation",
@@ -55,6 +56,10 @@ public final class RadialPackIcons {
       "textures/custom_ui/badges",
       "textures/custom/ui/homes",
       "textures/custom/ui/badges",
+  };
+
+  /** Item and decoration art: reads as a small object on a button. */
+  private static final String[] ITEM_DIRS = {
       "textures/custom/misc_items",
       "textures/custom/decorations",
   };
@@ -64,26 +69,35 @@ public final class RadialPackIcons {
 
   /** The bundled fallback, loaded once. */
   private static List<String> bundledBadges;
-  private static List<String> bundledExtras;
+  private static List<String> bundledMenus;
+  private static List<String> bundledItems;
 
   /** Ordering matters: the first section is the one the user asked for. */
   public static List<Section> sections() {
     List<String> badges = collect(BADGE_DIRS);
-    List<String> extras = collect(EXTRA_DIRS);
-    if (badges.isEmpty() && extras.isEmpty()) {
+    List<String> menus = collect(MENU_DIRS);
+    List<String> items = collect(ITEM_DIRS);
+    if (badges.isEmpty() && menus.isEmpty() && items.isEmpty()) {
       loadBundled();
-      badges = bundledBadges == null ? List.of() : bundledBadges;
-      extras = bundledExtras == null ? List.of() : bundledExtras;
+      badges = bundledBadges;
+      menus = bundledMenus;
+      items = bundledItems;
     }
-    // A picture listed in both places belongs to the badge block only.
-    extras = new ArrayList<>(extras);
-    extras.removeAll(badges);
-    List<Section> out = new ArrayList<>(2);
+    // A picture listed in two blocks belongs to the earlier one only.
+    menus = new ArrayList<>(menus);
+    menus.removeAll(badges);
+    items = new ArrayList<>(items);
+    items.removeAll(badges);
+    items.removeAll(menus);
+    List<Section> out = new ArrayList<>(3);
     if (!badges.isEmpty()) {
       out.add(new Section("menu.openorigins.icon_picker.pack_badges", badges));
     }
-    if (!extras.isEmpty()) {
-      out.add(new Section("menu.openorigins.icon_picker.pack_more", List.copyOf(extras)));
+    if (!menus.isEmpty()) {
+      out.add(new Section("menu.openorigins.icon_picker.pack_menus", List.copyOf(menus)));
+    }
+    if (!items.isEmpty()) {
+      out.add(new Section("menu.openorigins.icon_picker.pack_items", List.copyOf(items)));
     }
     return out;
   }
@@ -98,13 +112,14 @@ public final class RadialPackIcons {
     return List.copyOf(seen);
   }
 
-  /** Reads {@code /radial_pack_icons.txt}: "badges N" and "more N" blocks. */
+  /** Reads {@code /radial_pack_icons.txt}: "badges N", "menus N", "items N". */
   private static synchronized void loadBundled() {
     if (bundledBadges != null) {
       return;
     }
     List<String> badges = new ArrayList<>();
-    List<String> extras = new ArrayList<>();
+    List<String> menus = new ArrayList<>();
+    List<String> items = new ArrayList<>();
     try (InputStream in = RadialPackIcons.class.getResourceAsStream("/radial_pack_icons.txt")) {
       if (in != null) {
         String text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
@@ -118,8 +133,12 @@ public final class RadialPackIcons {
             target = badges;
             continue;
           }
-          if (line.startsWith("more ")) {
-            target = extras;
+          if (line.startsWith("menus ")) {
+            target = menus;
+            continue;
+          }
+          if (line.startsWith("items ")) {
+            target = items;
             continue;
           }
           if (target != null) {
@@ -131,9 +150,10 @@ public final class RadialPackIcons {
       DebugLog.warn("[radial] bundled pack icon list unreadable", t);
     }
     bundledBadges = List.copyOf(badges);
-    bundledExtras = List.copyOf(extras);
-    DebugLog.info("[radial] bundled pack icons: {} badges, {} others", badges.size(),
-        extras.size());
+    bundledMenus = List.copyOf(menus);
+    bundledItems = List.copyOf(items);
+    DebugLog.info("[radial] bundled pack icons: {} badges, {} menus, {} items",
+        badges.size(), menus.size(), items.size());
   }
 
   /**
@@ -153,6 +173,32 @@ public final class RadialPackIcons {
 
   public static boolean isBadgeSheet(String packPath) {
     return packPath != null && packPath.contains("/badge_icons/");
+  }
+
+  /**
+   * Draws a pack picture centred in a square box, keeping its own shape: the
+   * pack mixes 16x16 items with tall thin strips and wide panels, and
+   * stretching them all into the square read as "squashed".
+   */
+  public static void drawFitted(
+      net.minecraft.client.gui.GuiGraphicsExtractor graphics, String packPath, int x, int y,
+      int box) {
+    java.util.Optional<ServerPackIcons.LoadedIcon> loaded = icon(packPath);
+    if (loaded.isEmpty()) {
+      return;
+    }
+    ServerPackIcons.LoadedIcon li = loaded.get();
+    float aspect = li.width() / (float) Math.max(1, li.height());
+    int dw = box;
+    int dh = box;
+    if (aspect >= 1.0F) {
+      dh = Math.max(1, Math.round(box / aspect));
+    } else {
+      dw = Math.max(1, Math.round(box * aspect));
+    }
+    VersionCompat.blitFull(graphics, li.textureId(), x + (box - dw) / 2,
+        y + (box - dh) / 2, 0.0F, 0.0F, dw, dh, li.width(), li.height(), li.width(),
+        li.height());
   }
 
   /** Readable row label: file name without extension, underscores to spaces. */
