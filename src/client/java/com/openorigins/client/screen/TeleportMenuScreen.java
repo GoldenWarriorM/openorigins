@@ -138,13 +138,10 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
   /** Current page (a page is a window of whole columns) and how many there are. */
   private int page;
   private int pages = 1;
+  /** Page to show once a screen opened from this one hands control back. */
+  private static int pendingPage = -1;
+  /** True while the little homes bar is being dragged. */
   private boolean draggingScrollbar;
-  /** Swipe state: a left-button drag across the homes grid flips whole pages. */
-  private boolean swipingHomes;
-  private double swipeStartX;
-  private int swipeStartPage;
-  private boolean swipeMoved;
-  private net.minecraft.client.gui.components.AbstractWidget swipeTarget;
   /** Home cells with their column, so scrolling only moves their x. */
   private final java.util.List<PlacedCell> homeCells = new java.util.ArrayList<>();
 
@@ -277,10 +274,6 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     // Release can be missed on some inputs; the button state is the truth.
     if (this.draggingScrollbar && !this.leftDown()) {
       this.draggingScrollbar = false;
-    }
-    if (this.swipingHomes && !this.leftDown()) {
-      this.swipingHomes = false;
-      this.swipeTarget = null;
     }
     // The panel stays open while the press waits: the bottom line tells the
     // player what is happening, and closing happens only once it is sent.
@@ -452,6 +445,7 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
       } else {
         widget = makePlusCell(this.panelX, y, this.homeCell, () -> {
           if (this.minecraft != null) {
+            pendingPage = this.page;
             SetHomeScreen.returnTo = TeleportMenuScreen::new;
             this.minecraft.gui.setScreen(new SetHomeScreen());
           }
@@ -461,6 +455,11 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
       this.homeCells.add(new PlacedCell(widget, col));
     }
     this.layoutHomeCells();
+    int wanted = pendingPage;
+    pendingPage = -1;
+    if (wanted > 0) {
+      this.setPage(wanted);
+    }
   }
 
   /** Places the cells for the current page; off-page columns are hidden. */
@@ -530,56 +529,6 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     double rel = (mx - this.panelX - tw / 2.0) / travel;
     rel = Math.max(0.0, Math.min(1.0, rel));
     this.setPage((int) Math.round(rel * (this.pages - 1)));
-  }
-
-  /** Grid body of the homes panel, scrollbar and its margin excluded. */
-  private boolean overHomeGrid(double mx, double my) {
-    return this.overHomePanel(mx, my) && my <= this.scrollbarY() - 2;
-  }
-
-  /**
-   * True when the cursor is on one of the panel's own cells. The cells carry
-   * their own bounds, so this hits even when the panel rect maths is off.
-   */
-  private boolean overHomesCell(double mx, double my) {
-    for (PlacedCell p : this.homeCells) {
-      if (p.widget().visible && p.widget().isMouseOver(mx, my)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  /** Topmost widget under the cursor: a swipe remembers what it started on. */
-  private net.minecraft.client.gui.components.AbstractWidget widgetAt(double mx, double my) {
-    var children = this.children();
-    for (int i = children.size() - 1; i >= 0; i--) {
-      if (children.get(i) instanceof net.minecraft.client.gui.components.AbstractWidget w
-          && w.visible && w.isMouseOver(mx, my)) {
-        return w;
-      }
-    }
-    return null;
-  }
-
-  /**
-   * Swipe math: every third of the visible window is one page, so a short drag
-   * already turns the page and a long one turns several.
-   */
-  private void swipeHomes(double mx) {
-    if (this.pages <= 1) {
-      return;
-    }
-    int steps = (int) ((mx - this.swipeStartX) / this.swipeStep());
-    if (steps != 0) {
-      this.swipeMoved = true;
-    }
-    this.setPage(this.swipeStartPage - steps);
-  }
-
-  /** Horizontal travel that turns one page: short enough for a flick. */
-  private int swipeStep() {
-    return Math.max(20, this.panelViewW / 3);
   }
 
   /** True while the cursor is over the homes panel window. */
@@ -840,29 +789,12 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
       this.draggingScrollbar = true;
       this.scrollToThumb(event.x());
       com.openorigins.client.util.DebugLog.info(
-          "[homes] scrollbar press x={} page={}/{} barY={} w={}", (int) event.x(),
-          this.page + 1, this.pages, this.scrollbarY(), this.panelViewW);
+          "[homes] scrollbar press x={} page={}/{} barY={} w={} leftDown={}",
+          (int) event.x(), this.page + 1, this.pages, this.scrollbarY(), this.panelViewW,
+          this.leftDown());
       return true;
     }
-    int left = com.openorigins.client.util.VersionCompat.mouseLeft();
-    boolean overGrid = event.button() == left && this.overHomeGrid(event.x(), event.y());
-    boolean overCell = event.button() == left && this.overHomesCell(event.x(), event.y());
-    if (overGrid || overCell) {
-      // Taken over on purpose: a drag must turn pages instead of teleporting the
-      // cell it started on, so the press is kept here and replayed on release
-      // only when the pointer barely moved.
-      this.swipingHomes = true;
-      this.swipeStartX = event.x();
-      this.swipeStartPage = this.page;
-      this.swipeMoved = false;
-      this.swipeTarget = this.widgetAt(event.x(), event.y());
-      com.openorigins.client.util.DebugLog.info(
-          "[homes] swipe press x={} grid={} cell={} page={}/{} panel=({},{}) viewW={} bar={}",
-          (int) event.x(), overGrid, overCell, this.page + 1, this.pages, this.panelX,
-          this.panelY, this.panelViewW, this.scrollbarY());
-      return true;
-    }
-    if (event.button() == left) {
+    if (event.button() == com.openorigins.client.util.VersionCompat.mouseLeft()) {
       Entry entry = this.entryAt(event.x(), event.y());
       if (entry != null) {
         boolean over = this.overWidget(event.x(), event.y());
@@ -883,10 +815,8 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
       double dragX, double dragY) {
     if (this.draggingScrollbar) {
       this.scrollToThumb(event.x());
-      return true;
-    }
-    if (this.swipingHomes) {
-      this.swipeHomes(event.x());
+      com.openorigins.client.util.DebugLog.info("[homes] scrollbar drag x={} page={}/{}",
+          (int) event.x(), this.page + 1, this.pages);
       return true;
     }
     return super.mouseDragged(event, dragX, dragY);
@@ -906,14 +836,6 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
         this.draggingScrollbar = false;
       }
     }
-    if (this.swipingHomes) {
-      if (this.leftDown()) {
-        this.swipeHomes(mx);
-      } else {
-        this.swipingHomes = false;
-        this.swipeTarget = null;
-      }
-    }
     super.mouseMoved(mx, my);
   }
 
@@ -924,25 +846,12 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
 
   @Override
   public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
-    if (this.swipingHomes) {
-      // Apply the release position too: a fast flick can end between two move
-      // events, and some setups never deliver mouseDragged at all.
-      this.swipeHomes(event.x());
-      double travel = Math.abs(event.x() - this.swipeStartX);
-      boolean moved = this.swipeMoved || travel > 8.0;
-      net.minecraft.client.gui.components.AbstractWidget target = this.swipeTarget;
-      int endPage = this.page;
-      this.swipingHomes = false;
-      this.swipeTarget = null;
-      com.openorigins.client.util.DebugLog.info(
-          "[homes] swipe release x={} travel={} page={}/{}", (int) event.x(),
-          (int) travel, endPage + 1, this.pages);
-      if (!moved && target != null) {
-        target.mouseClicked(event, false);
-      }
+    if (this.draggingScrollbar) {
+      this.draggingScrollbar = false;
+      com.openorigins.client.util.DebugLog.info("[homes] scrollbar release x={} page={}/{}",
+          (int) event.x(), this.page + 1, this.pages);
       return true;
     }
-    this.draggingScrollbar = false;
     return super.mouseReleased(event);
   }
 
