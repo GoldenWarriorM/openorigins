@@ -253,7 +253,9 @@ public final class RadialPackIconScreen extends Screen {
     Component hint = Component.translatable("menu.openorigins.icon_picker.pack_hide_hint");
     graphics.text(this.font, hint, 12, this.height - 34, 0xFF808080);
     if (this.maxScroll() > 0) {
-      Component more = Component.literal((this.scroll + this.shownRows) + "/" + this.rowCount());
+      // Rows on screen, not a page number: "1-6 / 10" for the first screenful.
+      Component more = Component.literal((this.scroll + 1) + "-"
+          + Math.min(this.scroll + this.shownRows, this.rowCount()) + " / " + this.rowCount());
       graphics.text(this.font, more, this.width - 12 - this.font.width(more),
           this.height - 34, 0xFF808080);
     }
