@@ -4,29 +4,37 @@ import com.openorigins.client.util.IconImport;
 import com.openorigins.client.util.RadialActions;
 import com.openorigins.client.util.RadialCustom;
 import com.openorigins.client.util.RadialPackIcons;
-import com.openorigins.client.util.ServerPackIcons;
 import com.openorigins.client.util.UserIcons;
 import com.openorigins.client.util.VersionCompat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Consumer;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.ObjectSelectionList;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
- * Icon picker for one radial button: the pack's own picture, the server pack's
- * badges and menu art, and every PNG from {@code config/openorigins/radial_icons/}.
+ * One picker for every picture a radial button can wear: the player's own PNGs
+ * and the server pack's badges, menus and items, all in the same paged grid.
  *
- * <p>Two modes: a built-in button's override, where picking saves at once, and
- * a custom button's form, where the choice is handed back to the caller.
+ * <p>Tabs are the only hierarchy — there is no second screen. Clicking a cell
+ * answers immediately: in built-in mode it saves the override, in the custom
+ * button form it hands the value back to the caller.
  */
 public final class RadialIconScreen extends Screen {
-  private static final int LIST_W = 300;
-  private static final int ROW_H = 24;
+  private static final int CELL = 30;
+  private static final int ICON = 22;
+  private static final int GAP = 4;
+  private static final int TAB_H = 20;
+
+  /** One grid cell: a pack picture, a player's PNG, or the pack's own icon. */
+  private record Cell(String pack, String file) {}
+
+  /** A tab and the cells it lists. */
+  private record Tab(Component label, List<Cell> cells) {}
 
   /** Built-in override mode: the action whose picture is replaced. */
   private final String actionId;
@@ -37,15 +45,27 @@ public final class RadialIconScreen extends Screen {
   /** Selection in custom mode, as the same {@code pack:}/{file} value. */
   private String current;
 
-  private IconList list;
-  private boolean hasFiles;
+  private List<Tab> tabs = List.of();
+  private int tabIndex;
+  private int page;
+  private int cols = 1;
+  private int gridX;
+  private int gridTop;
+  private int gridBottom;
+  private int shownRows;
+  private EditBox searchBox;
+  private Button browseButton;
+  private Button folderButton;
+  private Button uselessButton;
+  private String query = "";
+  /** Marked pack pictures stay out of the grid until the toggle asks for them. */
+  private boolean showMarked;
 
   public RadialIconScreen(String actionId) {
     super(Component.translatable("menu.openorigins.icon_picker.title"));
     this.actionId = actionId;
     this.sink = null;
     this.subtitle = null;
-    this.current = null;
   }
 
   private RadialIconScreen(String subtitle, String current, Consumer<String> sink) {
@@ -75,82 +95,215 @@ public final class RadialIconScreen extends Screen {
     return a != null && a.custom();
   }
 
+  /** True when the pack's own icon can be restored for this button. */
+  private boolean canReset() {
+    return !this.isCallback() && !this.isCustomAction() && this.action() != null;
+  }
+
   @Override
   protected void init() {
     UserIcons.clearCache();
-    int top = 52;
-    int x = (this.width - LIST_W) / 2;
-    this.list = new IconList(this.minecraft, LIST_W, this.height - top - 88, top, ROW_H);
-    this.list.setX(x);
-    this.addRenderableWidget(this.list);
+    this.buildTabs();
 
-    // Pack art lives in its own grid; here are the two ways to get a picture:
-    // the server's own icons, or a PNG from this computer.
-    int halfRow = (LIST_W - 8) / 2;
-    this.addRenderableWidget(Button.builder(
-        Component.translatable("menu.openorigins.icon_picker.grid"), b -> this.openGrid())
-        .bounds(x, this.height - 66, halfRow, 20).build());
-    this.addRenderableWidget(Button.builder(
-        Component.translatable("menu.openorigins.icon_picker.browse"), b -> this.browse())
-        .bounds(x + halfRow + 8, this.height - 66, LIST_W - halfRow - 8, 20).build());
+    this.gridTop = 92;
+    this.gridBottom = this.height - 76;
+    this.cols = Math.max(4, (this.width - 60) / (CELL + GAP));
+    this.gridX = this.width / 2 - this.cols * (CELL + GAP) / 2;
+    this.shownRows = Math.max(1, (this.gridBottom - this.gridTop) / (CELL + GAP));
 
-    int buttonW = (LIST_W - 16) / 3;
-    this.addRenderableWidget(Button.builder(
-        Component.translatable("menu.openorigins.icon_picker.default"), b -> {
-          this.choose(null);
-        }).bounds(x, this.height - 44, buttonW, 20).build());
-    this.addRenderableWidget(Button.builder(
-        Component.translatable("menu.openorigins.icon_picker.folder"),
-        b -> this.openFolder()).bounds(x + buttonW + 8, this.height - 44, buttonW, 20).build());
-    this.addRenderableWidget(Button.builder(
-        Component.translatable("menu.openorigins.icon_picker.done"),
-        b -> this.back()).bounds(x + (buttonW + 8) * 2, this.height - 44, buttonW, 20).build());
-
-    this.refresh();
-  }
-
-  /** Grid of the server pack's icons (badges first). */
-  private void openGrid() {
-    if (this.minecraft == null) {
-      return;
+    int tabW = Math.min(170, (this.width - 40 - (this.tabs.size() - 1) * 6)
+        / Math.max(1, this.tabs.size()));
+    int totalW = tabW * this.tabs.size() + (this.tabs.size() - 1) * 6;
+    int tx = this.width / 2 - totalW / 2;
+    for (int i = 0; i < this.tabs.size(); i++) {
+      final int index = i;
+      this.addRenderableWidget(Button.builder(this.tabLabel(i), b -> this.showTab(index))
+          .bounds(tx + i * (tabW + 6), 44, tabW, TAB_H).build());
     }
-    String label = this.isCallback() ? this.subtitle
-        : this.action() == null ? null : this.action().title().getString();
-    this.minecraft.gui.setScreen(
-        new RadialPackIconScreen(label, this.selected(), this::choose));
-  }
 
-  /** Native picker: the imported PNG becomes the chosen picture. */
-  private void browse() {
-    IconImport.pick(name -> {
-      if (name == null || this.minecraft == null || this.minecraft.gui.screen() != this) {
-        return;
-      }
-      this.choose(name);
+    this.searchBox = new EditBox(this.font, this.width / 2 - 110, 70, 220, 18,
+        Component.translatable("menu.openorigins.icon_picker.pack_search"));
+    this.searchBox.setMaxLength(48);
+    this.searchBox.setValue(this.query);
+    this.searchBox.setResponder(text -> {
+      this.query = text == null ? "" : text.strip().toLowerCase(Locale.ROOT);
+      this.page = 0;
     });
+    this.addRenderableWidget(this.searchBox);
+
+    // Contextual row: own-PNG actions on the first tab, the marked toggle on the
+    // pack tabs. All of them exist once; the tab only flips visibility.
+    int contextY = this.height - 64;
+    int mineW = 150;
+    int mineLeft = this.width / 2 - (mineW * 2 + 8) / 2;
+    this.browseButton = this.addRenderableWidget(Button.builder(
+        Component.translatable("menu.openorigins.icon_picker.browse"), b -> this.browse())
+        .bounds(mineLeft, contextY, mineW, 20).build());
+    this.folderButton = this.addRenderableWidget(Button.builder(
+        Component.translatable("menu.openorigins.icon_picker.folder"),
+        b -> this.openFolder()).bounds(mineLeft + mineW + 8, contextY, mineW, 20).build());
+    this.uselessButton = this.addRenderableWidget(Button.builder(this.uselessLabel(),
+            b -> this.toggleUseless())
+        .bounds(this.width / 2 - 80, contextY, 160, 20).build());
+
+    int left = this.width / 2 - 96;
+    int row = this.height - 40;
+    this.addRenderableWidget(Button.builder(Component.literal("<"), b -> this.flip(-1))
+        .bounds(left, row, 30, 20).build());
+    this.addRenderableWidget(Button.builder(
+        Component.translatable("menu.openorigins.icon_picker.done"), b -> this.back())
+        .bounds(left + 36, row, 120, 20).build());
+    this.addRenderableWidget(Button.builder(Component.literal(">"), b -> this.flip(1))
+        .bounds(left + 162, row, 30, 20).build());
+    this.syncContextButtons();
   }
 
-  private void refresh() {
-    if (this.list == null) {
-      return;
+  private void syncContextButtons() {
+    boolean mine = this.isMine();
+    if (this.browseButton != null) {
+      this.browseButton.visible = mine;
+      this.folderButton.visible = mine;
+      this.uselessButton.visible = !mine;
     }
-    List<IconRow> rows = new ArrayList<>();
-    boolean builtInReset = !this.isCallback() && !this.isCustomAction() && this.action() != null;
-    if (builtInReset) {
-      // "No override": the pack's icon for this very button.
-      rows.add(new IconRow(null, null));
+  }
+
+  private void buildTabs() {
+    List<Tab> list = new ArrayList<>();
+    List<Cell> mine = new ArrayList<>();
+    if (this.canReset()) {
+      mine.add(new Cell(null, null));
     }
-    List<String> files = UserIcons.names();
-    this.hasFiles = !files.isEmpty();
-    if (!files.isEmpty()) {
-      rows.add(new IconRow(Component.translatable("menu.openorigins.icon_picker.mine"),
-          null));
-      for (String name : files) {
-        rows.add(new IconRow(null, name));
+    for (String name : UserIcons.names()) {
+      mine.add(new Cell(null, name));
+    }
+    list.add(new Tab(Component.translatable("menu.openorigins.icon_picker.mine"), mine));
+    for (RadialPackIcons.Section section : RadialPackIcons.sections()) {
+      List<Cell> cells = new ArrayList<>(section.paths().size());
+      for (String path : section.paths()) {
+        cells.add(new Cell(path, null));
       }
+      list.add(new Tab(Component.translatable(section.titleKey()), cells));
     }
-    // The pack's own pictures are picked in the grid screen, not listed here.
-    this.list.replaceEntries(rows);
+    this.tabs = List.copyOf(list);
+    this.tabIndex = Math.min(this.tabIndex, Math.max(0, this.tabs.size() - 1));
+    this.page = 0;
+  }
+
+  private Component tabLabel(int index) {
+    Tab tab = this.tabs.get(index);
+    return Component.literal(tab.label().getString() + " " + this.cells(index).size());
+  }
+
+  private void showTab(int index) {
+    this.tabIndex = index;
+    this.page = 0;
+    this.syncContextButtons();
+  }
+
+  private void toggleUseless() {
+    this.showMarked = !this.showMarked;
+    this.page = 0;
+    if (this.uselessButton != null) {
+      this.uselessButton.setMessage(this.uselessLabel());
+    }
+  }
+
+  private Component uselessLabel() {
+    Component base = Component.translatable(this.showMarked
+        ? "menu.openorigins.icon_picker.pack_hide_useless"
+        : "menu.openorigins.icon_picker.pack_show_useless");
+    return Component.literal(base.getString() + " " + RadialPackIcons.markedCount());
+  }
+
+  private boolean isMine() {
+    return this.tabIndex == 0;
+  }
+
+  private List<Cell> cells(int index) {
+    if (index < 0 || index >= this.tabs.size()) {
+      return List.of();
+    }
+    List<Cell> out = new ArrayList<>();
+    for (Cell cell : this.tabs.get(index).cells()) {
+      if (cell.pack() != null && !this.showMarked && RadialPackIcons.isMarked(cell.pack())) {
+        continue;
+      }
+      if (!this.matches(cell)) {
+        continue;
+      }
+      out.add(cell);
+    }
+    return out;
+  }
+
+  private List<Cell> cells() {
+    return this.cells(this.tabIndex);
+  }
+
+  /** Names are file names: "crate key" finds crate_key.png once spaces are removed. */
+  private boolean matches(Cell cell) {
+    if (this.query.isEmpty()) {
+      return true;
+    }
+    String haystack;
+    if (cell.pack() != null) {
+      haystack = cell.pack() + " " + RadialPackIcons.label(cell.pack());
+    } else if (cell.file() != null) {
+      haystack = cell.file();
+    } else {
+      haystack = Component.translatable("menu.openorigins.icon_picker.pack_icon")
+          .getString();
+    }
+    haystack = haystack.toLowerCase(Locale.ROOT);
+    return haystack.contains(this.query) || haystack.replace('_', ' ').contains(this.query);
+  }
+
+  private int rowCount() {
+    int n = this.cells().size();
+    return (n + this.cols - 1) / this.cols;
+  }
+
+  private int pageCount() {
+    return Math.max(1, (this.rowCount() + this.shownRows - 1) / this.shownRows);
+  }
+
+  /** One wheel notch or arrow button: the next whole page. */
+  private void flip(int delta) {
+    this.page = Math.max(0, Math.min(this.pageCount() - 1, this.page + delta));
+  }
+
+  @Override
+  public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+    if (vertical != 0) {
+      this.flip((int) -Math.signum(vertical));
+      return true;
+    }
+    return super.mouseScrolled(mouseX, mouseY, horizontal, vertical);
+  }
+
+  @Override
+  public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event,
+      boolean doubleClick) {
+    int index = this.cellAt(event.x(), event.y());
+    List<Cell> cells = this.cells();
+    if (index >= 0 && index < cells.size() && event.button() == VersionCompat.mouseLeft()) {
+      Cell cell = cells.get(index);
+      this.choose(cell.pack() != null ? RadialPackIcons.packValue(cell.pack()) : cell.file());
+      return true;
+    }
+    return super.mouseClicked(event, doubleClick);
+  }
+
+  private int cellAt(double mx, double my) {
+    if (my < this.gridTop || my >= this.gridBottom) {
+      return -1;
+    }
+    int col = (int) ((mx - this.gridX) / (CELL + GAP));
+    int row = (int) ((my - this.gridTop) / (CELL + GAP));
+    if (col < 0 || col >= this.cols || row < 0 || row >= this.shownRows) {
+      return -1;
+    }
+    return (this.page * this.shownRows + row) * this.cols + col;
   }
 
   /** Raw override value of the current selection, or null. */
@@ -178,10 +331,13 @@ public final class RadialIconScreen extends Screen {
     this.back();
   }
 
-  private void back() {
-    if (this.minecraft != null) {
-      this.minecraft.gui.setScreen(new RadialEditorScreen());
-    }
+  private void browse() {
+    IconImport.pick(name -> {
+      if (name == null || this.minecraft == null || this.minecraft.gui.screen() != this) {
+        return;
+      }
+      this.choose(name);
+    });
   }
 
   private void openFolder() {
@@ -190,6 +346,12 @@ public final class RadialIconScreen extends Screen {
       java.awt.Desktop.getDesktop().open(UserIcons.folder().toFile());
     } catch (Throwable t) {
       com.openorigins.client.util.DebugLog.warn("[radial] open icon folder failed", t);
+    }
+  }
+
+  private void back() {
+    if (this.minecraft != null) {
+      this.minecraft.gui.setScreen(new RadialEditorScreen());
     }
   }
 
@@ -203,23 +365,89 @@ public final class RadialIconScreen extends Screen {
   public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
       float partialTick) {
     super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+
     Component title = this.getTitle();
     graphics.text(this.font, title, this.width / 2 - this.font.width(title) / 2, 16,
         0xFFFFFFFF);
-    Component name = this.isCallback() ? Component.literal(this.subtitle == null ? "" : this.subtitle)
+    Component name = this.isCallback()
+        ? Component.literal(this.subtitle == null ? "" : this.subtitle)
         : this.action() == null ? null : this.action().title();
-    if (name != null) {
-      graphics.text(this.font, name, this.width / 2 - this.font.width(name) / 2, 30,
-          0xFFBFC6D2);
+    if (name != null && !name.getString().isBlank()) {
+      graphics.text(this.font, name, this.width / 2 - this.font.width(name) / 2, 28,
+          0xFFAAAAAA);
     }
-    if (!this.hasFiles) {
-      Component empty = Component.translatable("menu.openorigins.icon_picker.empty");
+
+    List<Cell> cells = this.cells();
+    if (cells.isEmpty()) {
+      Component empty = Component.translatable(this.isMine()
+          ? "menu.openorigins.icon_picker.empty"
+          : this.query.isEmpty() ? "menu.openorigins.icon_picker.pack_empty"
+              : "menu.openorigins.icon_picker.pack_no_matches");
       graphics.text(this.font, empty, this.width / 2 - this.font.width(empty) / 2,
           this.height / 2, 0xFFAAAAAA);
+      return;
     }
-    Component hint = Component.translatable("menu.openorigins.icon_picker.hint");
-    graphics.text(this.font, hint, this.width / 2 - this.font.width(hint) / 2,
-        this.height - 20, 0xFF808080);
+
+    int hovered = this.cellAt(mouseX, mouseY);
+    int first = this.page * this.shownRows * this.cols;
+    String current = this.selected();
+    for (int row = 0; row < this.shownRows; row++) {
+      for (int col = 0; col < this.cols; col++) {
+        int index = first + row * this.cols + col;
+        if (index >= cells.size()) {
+          break;
+        }
+        Cell cell = cells.get(index);
+        int x = this.gridX + col * (CELL + GAP);
+        int y = this.gridTop + row * (CELL + GAP);
+        String value = cell.pack() != null ? RadialPackIcons.packValue(cell.pack())
+            : cell.file();
+        boolean selected = value == null ? current == null
+            : value.equals(current);
+        if (index == hovered) {
+          graphics.fill(x - 2, y - 2, x + CELL - 2, y + CELL - 2, 0x40FFFFFF);
+        }
+        if (selected) {
+          int mark = 0xFF7CFC9B;
+          graphics.fill(x - 2, y - 2, x + CELL - 2, y - 1, mark);
+          graphics.fill(x - 2, y + CELL - 3, x + CELL - 2, y + CELL - 2, mark);
+          graphics.fill(x - 2, y - 2, x - 1, y + CELL - 2, mark);
+          graphics.fill(x + CELL - 3, y - 2, x + CELL - 2, y + CELL - 2, mark);
+        }
+        if (cell.pack() != null) {
+          RadialPackIcons.drawFitted(graphics, cell.pack(), x + (CELL - ICON) / 2,
+              y + (CELL - ICON) / 2, ICON);
+        } else if (cell.file() != null) {
+          this.drawUserIcon(graphics, cell.file(), x + (CELL - ICON) / 2,
+              y + (CELL - ICON) / 2);
+        } else {
+          RadialActions.Action base = RadialActions.builtInById(this.actionId);
+          if (base != null) {
+            RadialEditorScreen.drawActionIcon(graphics, base, x + (CELL - ICON) / 2,
+                y + (CELL - ICON) / 2, ICON);
+          }
+        }
+      }
+    }
+
+    Component pageText = Component.literal((this.page + 1) + "/" + this.pageCount());
+    graphics.text(this.font, pageText, this.width - 12 - this.font.width(pageText),
+        this.height - 34, 0xFFAAAAAA);
+    if (this.isMine() && this.query.isEmpty()) {
+      Component hint = Component.translatable("menu.openorigins.icon_picker.hint");
+      graphics.text(this.font, hint, this.width / 2 - this.font.width(hint) / 2,
+          this.height - 20, 0xFF777777);
+    }
+  }
+
+  private void drawUserIcon(GuiGraphicsExtractor graphics, String file, int x, int y) {
+    var icon = UserIcons.get(file);
+    if (icon.isEmpty()) {
+      return;
+    }
+    var li = icon.get();
+    VersionCompat.blitFull(graphics, li.textureId(), x, y, 0.0F, 0.0F, ICON, ICON,
+        li.width(), li.height(), li.width(), li.height());
   }
 
   @Override
@@ -230,115 +458,5 @@ public final class RadialIconScreen extends Screen {
   @Override
   public void onClose() {
     this.back();
-  }
-
-  private final class IconList extends ObjectSelectionList<IconRow> {
-    IconList(Minecraft mc, int width, int height, int y, int itemHeight) {
-      super(mc, width, height, y, itemHeight);
-    }
-
-    @Override
-    public int getRowWidth() {
-      return this.getWidth() - this.scrollbarWidth();
-    }
-
-    @Override
-    public int getRowLeft() {
-      return this.getX();
-    }
-
-    @Override
-    protected int scrollBarX() {
-      return this.getX() + this.getWidth() - this.scrollbarWidth();
-    }
-  }
-
-  private final class IconRow extends ObjectSelectionList.Entry<IconRow> {
-    /** Separator title, not clickable. */
-    private final Component header;
-    /** Null is "the pack's own picture of this button". */
-    private final String value;
-
-    private IconRow(Component header, String value) {
-      this.header = header;
-      this.value = value;
-    }
-
-    @Override
-    public Component getNarration() {
-      if (this.header != null) {
-        return this.header;
-      }
-      if (this.value == null) {
-        return Component.translatable("menu.openorigins.icon_picker.pack_icon");
-      }
-      String pack = RadialPackIcons.packPath(this.value);
-      return Component.literal(pack == null ? this.value : RadialPackIcons.label(pack));
-    }
-
-    @Override
-    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event,
-        boolean doubleClick) {
-      if (this.header != null || event.button() != VersionCompat.mouseLeft()) {
-        return false;
-      }
-      choose(this.value);
-      return true;
-    }
-
-    @Override
-    public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-        boolean hovered, float partialTick) {
-      Minecraft mc = Minecraft.getInstance();
-      if (this.header != null) {
-        graphics.text(mc.font, this.header, this.getContentX() + 4,
-            this.getContentY() + 8, 0xFF7FDBFF);
-        return;
-      }
-      int x = this.getContentX() + 4;
-      int y = this.getContentY() + (ROW_H - 16) / 2;
-      String label;
-      if (this.value == null) {
-        RadialActions.Action base = RadialActions.builtInById(actionId);
-        if (base != null) {
-          RadialEditorScreen.drawActionIcon(graphics, base, x, y, 16);
-        }
-        label = Component.translatable("menu.openorigins.icon_picker.pack_icon").getString();
-      } else {
-        drawIcon(graphics, this.value, x, y);
-        String pack = RadialPackIcons.packPath(this.value);
-        label = pack == null ? this.value : RadialPackIcons.label(pack);
-      }
-      graphics.text(mc.font, label, x + 22, this.getContentY() + 8,
-          hovered ? 0xFFFFFF80 : 0xFFDDDDDD);
-      if (java.util.Objects.equals(this.value, selected())) {
-        // Drawn, not typed: the default font falls back to a squashed glyph for
-        // the checkmark character.
-        int cx = this.getContentX() + this.getContentWidth() - 16;
-        int cy = this.getContentY() + 6;
-        int mark = 0xFF7CFC9B;
-        for (int i = 0; i < 3; i++) {
-          graphics.fill(cx + i, cy + 4 + i, cx + i + 1, cy + 6 + i, mark);
-        }
-        for (int i = 0; i < 5; i++) {
-          graphics.fill(cx + 2 + i, cy + 7 - i, cx + 3 + i, cy + 9 - i, mark);
-        }
-      }
-    }
-  }
-
-  /** Row preview: a pack picture or one of the player's own PNGs, 16 px. */
-  private static void drawIcon(GuiGraphicsExtractor graphics, String value, int x, int y) {
-    String pack = RadialPackIcons.packPath(value);
-    if (pack != null) {
-      RadialPackIcons.drawFitted(graphics, pack, x, y, 16);
-      return;
-    }
-    var icon = UserIcons.get(value);
-    if (icon.isPresent()) {
-      var li = icon.get();
-      VersionCompat.blitFull(graphics, li.textureId(), x, y, 0.0F, 0.0F, 16, 16,
-          li.width(), li.height(), li.width(), li.height());
-    }
   }
 }
