@@ -84,11 +84,15 @@ public final class RadialIconScreen extends Screen {
     this.list.setX(x);
     this.addRenderableWidget(this.list);
 
-    // Import sits on its own row: it is the way in for anyone who has no PNG
-    // in the folder yet.
+    // Pack art lives in its own grid; here are the two ways to get a picture:
+    // the server's own icons, or a PNG from this computer.
+    int halfRow = (LIST_W - 8) / 2;
+    this.addRenderableWidget(Button.builder(
+        Component.translatable("menu.openorigins.icon_picker.grid"), b -> this.openGrid())
+        .bounds(x, this.height - 66, halfRow, 20).build());
     this.addRenderableWidget(Button.builder(
         Component.translatable("menu.openorigins.icon_picker.browse"), b -> this.browse())
-        .bounds(x, this.height - 66, LIST_W, 20).build());
+        .bounds(x + halfRow + 8, this.height - 66, LIST_W - halfRow - 8, 20).build());
 
     int buttonW = (LIST_W - 16) / 3;
     this.addRenderableWidget(Button.builder(
@@ -103,6 +107,17 @@ public final class RadialIconScreen extends Screen {
         b -> this.back()).bounds(x + (buttonW + 8) * 2, this.height - 44, buttonW, 20).build());
 
     this.refresh();
+  }
+
+  /** Grid of the server pack's icons (badges first). */
+  private void openGrid() {
+    if (this.minecraft == null) {
+      return;
+    }
+    String label = this.isCallback() ? this.subtitle
+        : this.action() == null ? null : this.action().title().getString();
+    this.minecraft.gui.setScreen(
+        new RadialPackIconScreen(label, this.selected(), this::choose));
   }
 
   /** Native picker: the imported PNG becomes the chosen picture. */
@@ -134,12 +149,7 @@ public final class RadialIconScreen extends Screen {
         rows.add(new IconRow(null, name));
       }
     }
-    for (RadialPackIcons.Section section : RadialPackIcons.sections()) {
-      rows.add(new IconRow(Component.translatable(section.titleKey()), null));
-      for (String path : section.paths()) {
-        rows.add(new IconRow(null, RadialPackIcons.packValue(path)));
-      }
-    }
+    // The pack's own pictures are picked in the grid screen, not listed here.
     this.list.replaceEntries(rows);
   }
 

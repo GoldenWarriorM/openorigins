@@ -214,6 +214,75 @@ public final class VersionCompat {
     return p;
   }
 
+  /**
+   * Every resource path of the loaded packs under {@code dir} (namespace
+   * {@code minecraft}). 26.3 replaced the {@link java.util.function.Predicate}
+   * argument of {@code ResourceManager.listResources} with its own Selector
+   * interface, so the call is resolved by reflection at runtime.
+   */
+  public static java.util.List<String> listResources(Object manager, String dir,
+      java.util.function.Predicate<net.minecraft.resources.Identifier> filter) {
+    if (manager == null || dir == null || dir.isBlank() || filter == null) {
+      return java.util.List.of();
+    }
+    for (Method m : manager.getClass().getMethods()) {
+      if (!m.getName().equals("listResources") || m.getParameterCount() != 2
+          || m.getParameterTypes()[0] != String.class) {
+        continue;
+      }
+      Class<?> selector = m.getParameterTypes()[1];
+      Object argument = selectorArgument(selector, filter);
+      if (argument == null) {
+        continue;
+      }
+      try {
+        Object result = m.invoke(manager, dir, argument);
+        if (result instanceof java.util.Map<?, ?> map) {
+          java.util.List<String> out = new java.util.ArrayList<>(map.size());
+          for (Object key : map.keySet()) {
+            if (key instanceof net.minecraft.resources.Identifier id
+                && "minecraft".equals(id.getNamespace())) {
+              out.add(id.getPath());
+            }
+          }
+          return out;
+        }
+      } catch (Throwable ignored) {
+        // Try the other signature.
+      }
+    }
+    return java.util.List.of();
+  }
+
+  /** The predicate itself, or a proxy of the version's own selector interface. */
+  private static Object selectorArgument(Class<?> type,
+      java.util.function.Predicate<net.minecraft.resources.Identifier> filter) {
+    if (!type.isInterface()) {
+      return null;
+    }
+    if (type.isInstance(filter)) {
+      return filter;
+    }
+    try {
+      return java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(),
+          new Class<?>[] {type}, (proxy, method, args) -> {
+            String name = method.getName();
+            if ((name.equals("isIncluded") || name.equals("test")) && args != null
+                && args.length == 1 && args[0] instanceof net.minecraft.resources.Identifier id) {
+              return filter.test(id);
+            }
+            return switch (name) {
+              case "equals" -> proxy == (args == null ? null : args[0]);
+              case "hashCode" -> System.identityHashCode(proxy);
+              case "toString" -> "openorigins-resource-selector";
+              default -> null;
+            };
+          });
+    } catch (Throwable t) {
+      return null;
+    }
+  }
+
   private static Method blitMethod(Object gfx, String name, Object[] args) {
     String key = name + "#" + args.length + "@" + gfx.getClass().getName();
     Method m = blitMethods.get(key);

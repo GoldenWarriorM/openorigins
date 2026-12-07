@@ -141,16 +141,11 @@ public final class ServerPackIcons {
     try {
       var filter = (java.util.function.Predicate<Identifier>)
           id -> id.getPath().toLowerCase(java.util.Locale.ROOT).endsWith(".png");
-      var found = mc.getResourceManager().listResources(dir, filter);
-      if (found.isEmpty()) {
+      out.addAll(VersionCompat.listResources(mc.getResourceManager(), dir, filter));
+      if (out.isEmpty()) {
         // Some versions want the directory with a trailing slash.
-        found = mc.getResourceManager().listResources(dir.endsWith("/") ? dir : dir + "/",
-            filter);
-      }
-      for (Identifier id : found.keySet()) {
-        if ("minecraft".equals(id.getNamespace())) {
-          out.add(id.getPath());
-        }
+        out.addAll(VersionCompat.listResources(mc.getResourceManager(),
+            dir.endsWith("/") ? dir : dir + "/", filter));
       }
     } catch (Throwable t) {
       DebugLog.warn("[radial] pack listing failed for '{}'", dir, t);
