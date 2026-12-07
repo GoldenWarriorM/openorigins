@@ -20,15 +20,23 @@ import net.minecraft.network.chat.Component;
  * One picker for every picture a radial button can wear: the player's own PNGs
  * and the server pack's badges, menus and items, all in the same paged grid.
  *
- * <p>Tabs are the only hierarchy — there is no second screen. Clicking a cell
- * answers immediately: in built-in mode it saves the override, in the custom
- * button form it hands the value back to the caller.
+ * <p>Styled like the settings screen: a shaded panel, a text tab strip with the
+ * project's orange selection accent, a search bar and vanilla buttons in the
+ * footer. Tabs are the only hierarchy — there is no second screen. Clicking a
+ * cell answers immediately: in built-in mode it saves the override, in the
+ * custom button form it hands the value back to the caller.
  */
 public final class RadialIconScreen extends Screen {
   private static final int CELL = 30;
   private static final int ICON = 22;
   private static final int GAP = 4;
-  private static final int TAB_H = 20;
+  private static final int TAB_H = 18;
+
+  /** Project accents, same as the settings screen. */
+  private static final int ACCENT = 0xFFFFAA00;
+  private static final int TEXT = 0xFFFFFFFF;
+  private static final int TEXT_DIM = 0xFFAAAAAA;
+  private static final int HAIRLINE = 0x40FFFFFF;
 
   /** One grid cell: a pack picture, a player's PNG, or the pack's own icon. */
   private record Cell(String pack, String file) {}
@@ -49,10 +57,19 @@ public final class RadialIconScreen extends Screen {
   private int tabIndex;
   private int page;
   private int cols = 1;
+
+  private int panelX;
+  private int panelY;
+  private int panelW;
+  private int panelH;
+  private int tabY;
+  private int[] tabX = new int[0];
+  private int[] tabW = new int[0];
   private int gridX;
   private int gridTop;
   private int gridBottom;
   private int shownRows;
+
   private EditBox searchBox;
   private Button browseButton;
   private Button folderButton;
@@ -105,23 +122,15 @@ public final class RadialIconScreen extends Screen {
     UserIcons.clearCache();
     this.buildTabs();
 
-    this.gridTop = 92;
-    this.gridBottom = this.height - 76;
-    this.cols = Math.max(4, (this.width - 60) / (CELL + GAP));
-    this.gridX = this.width / 2 - this.cols * (CELL + GAP) / 2;
-    this.shownRows = Math.max(1, (this.gridBottom - this.gridTop) / (CELL + GAP));
+    // Panel geometry: a shaded sheet between the header and the footer buttons.
+    this.panelX = 18;
+    this.panelY = 42;
+    this.panelW = this.width - 36;
+    this.panelH = this.height - 78 - this.panelY;
+    this.tabY = this.panelY + 8;
 
-    int tabW = Math.min(170, (this.width - 40 - (this.tabs.size() - 1) * 6)
-        / Math.max(1, this.tabs.size()));
-    int totalW = tabW * this.tabs.size() + (this.tabs.size() - 1) * 6;
-    int tx = this.width / 2 - totalW / 2;
-    for (int i = 0; i < this.tabs.size(); i++) {
-      final int index = i;
-      this.addRenderableWidget(Button.builder(this.tabLabel(i), b -> this.showTab(index))
-          .bounds(tx + i * (tabW + 6), 44, tabW, TAB_H).build());
-    }
-
-    this.searchBox = new EditBox(this.font, this.width / 2 - 110, 70, 220, 18,
+    this.layoutTabs();
+    this.searchBox = new EditBox(this.font, this.width / 2 - 110, this.panelY + 34, 220, 18,
         Component.translatable("menu.openorigins.icon_picker.pack_search"));
     this.searchBox.setMaxLength(48);
     this.searchBox.setValue(this.query);
@@ -130,6 +139,13 @@ public final class RadialIconScreen extends Screen {
       this.page = 0;
     });
     this.addRenderableWidget(this.searchBox);
+
+    this.gridTop = this.panelY + 62;
+    this.gridBottom = this.panelY + this.panelH - 8;
+    this.gridTop = Math.min(this.gridTop, this.gridBottom - CELL);
+    this.cols = Math.max(4, (this.panelW - 24) / (CELL + GAP));
+    this.gridX = this.width / 2 - this.cols * (CELL + GAP) / 2;
+    this.shownRows = Math.max(1, (this.gridBottom - this.gridTop) / (CELL + GAP));
 
     // Contextual row: own-PNG actions on the first tab, the marked toggle on the
     // pack tabs. All of them exist once; the tab only flips visibility.
@@ -158,12 +174,22 @@ public final class RadialIconScreen extends Screen {
     this.syncContextButtons();
   }
 
-  private void syncContextButtons() {
-    boolean mine = this.isMine();
-    if (this.browseButton != null) {
-      this.browseButton.visible = mine;
-      this.folderButton.visible = mine;
-      this.uselessButton.visible = !mine;
+  /** Tab widths follow their text, centred in the panel like the settings strip. */
+  private void layoutTabs() {
+    int n = Math.max(1, this.tabs.size());
+    this.tabX = new int[n];
+    this.tabW = new int[n];
+    int total = 0;
+    for (int i = 0; i < n; i++) {
+      int text = this.font.width(this.tabText(i));
+      this.tabW[i] = text + 22;
+      total += this.tabW[i];
+    }
+    total += (n - 1) * 10;
+    int x = this.width / 2 - total / 2;
+    for (int i = 0; i < n; i++) {
+      this.tabX[i] = x;
+      x += this.tabW[i] + 10;
     }
   }
 
@@ -189,9 +215,9 @@ public final class RadialIconScreen extends Screen {
     this.page = 0;
   }
 
-  private Component tabLabel(int index) {
+  private String tabText(int index) {
     Tab tab = this.tabs.get(index);
-    return Component.literal(tab.label().getString() + " " + this.cells(index).size());
+    return tab.label().getString() + " " + this.cells(index).size();
   }
 
   private void showTab(int index) {
@@ -200,12 +226,22 @@ public final class RadialIconScreen extends Screen {
     this.syncContextButtons();
   }
 
+  private void syncContextButtons() {
+    boolean mine = this.isMine();
+    if (this.browseButton != null) {
+      this.browseButton.visible = mine;
+      this.folderButton.visible = mine;
+      this.uselessButton.visible = !mine;
+    }
+  }
+
   private void toggleUseless() {
     this.showMarked = !this.showMarked;
     this.page = 0;
     if (this.uselessButton != null) {
       this.uselessButton.setMessage(this.uselessLabel());
     }
+    this.layoutTabs();
   }
 
   private Component uselessLabel() {
@@ -284,14 +320,33 @@ public final class RadialIconScreen extends Screen {
   @Override
   public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event,
       boolean doubleClick) {
-    int index = this.cellAt(event.x(), event.y());
-    List<Cell> cells = this.cells();
-    if (index >= 0 && index < cells.size() && event.button() == VersionCompat.mouseLeft()) {
-      Cell cell = cells.get(index);
-      this.choose(cell.pack() != null ? RadialPackIcons.packValue(cell.pack()) : cell.file());
-      return true;
+    if (event.button() == VersionCompat.mouseLeft()) {
+      int tab = this.tabAt(event.x(), event.y());
+      if (tab >= 0) {
+        this.showTab(tab);
+        return true;
+      }
+      int index = this.cellAt(event.x(), event.y());
+      List<Cell> cells = this.cells();
+      if (index >= 0 && index < cells.size()) {
+        Cell cell = cells.get(index);
+        this.choose(cell.pack() != null ? RadialPackIcons.packValue(cell.pack()) : cell.file());
+        return true;
+      }
     }
     return super.mouseClicked(event, doubleClick);
+  }
+
+  private int tabAt(double mx, double my) {
+    if (my < this.tabY || my >= this.tabY + TAB_H) {
+      return -1;
+    }
+    for (int i = 0; i < this.tabX.length; i++) {
+      if (mx >= this.tabX[i] && mx < this.tabX[i] + this.tabW[i]) {
+        return i;
+      }
+    }
+    return -1;
   }
 
   private int cellAt(double mx, double my) {
@@ -355,10 +410,22 @@ public final class RadialIconScreen extends Screen {
     }
   }
 
+  /** Panel, header hairline and the search bar's own shade, behind the widgets. */
   @Override
   public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
       float partialTick) {
     this.extractTransparentBackground(graphics);
+    int right = this.panelX + this.panelW;
+    int bottom = this.panelY + this.panelH;
+    graphics.fill(this.panelX, this.panelY, right, bottom, 0x60000000);
+    graphics.fill(this.panelX, this.panelY, right, this.panelY + 1, HAIRLINE);
+    graphics.fill(this.panelX, bottom - 1, right, bottom, HAIRLINE);
+    graphics.fill(this.panelX, this.panelY, this.panelX + 1, bottom, HAIRLINE);
+    graphics.fill(right - 1, this.panelY, right, bottom, HAIRLINE);
+    graphics.fill(this.panelX + 8, this.tabY + TAB_H + 4, right - 8, this.tabY + TAB_H + 5,
+        HAIRLINE);
+    graphics.fill(this.width / 2 - 110, this.panelY + 34, this.width / 2 + 110,
+        this.panelY + 52, 0x60000000);
   }
 
   @Override
@@ -367,15 +434,16 @@ public final class RadialIconScreen extends Screen {
     super.extractRenderState(graphics, mouseX, mouseY, partialTick);
 
     Component title = this.getTitle();
-    graphics.text(this.font, title, this.width / 2 - this.font.width(title) / 2, 16,
-        0xFFFFFFFF);
+    graphics.text(this.font, title, this.width / 2 - this.font.width(title) / 2, 14, TEXT);
     Component name = this.isCallback()
         ? Component.literal(this.subtitle == null ? "" : this.subtitle)
         : this.action() == null ? null : this.action().title();
     if (name != null && !name.getString().isBlank()) {
-      graphics.text(this.font, name, this.width / 2 - this.font.width(name) / 2, 28,
-          0xFFAAAAAA);
+      graphics.text(this.font, name, this.width / 2 - this.font.width(name) / 2, 26,
+          TEXT_DIM);
     }
+
+    this.drawTabs(graphics, mouseX, mouseY);
 
     List<Cell> cells = this.cells();
     if (cells.isEmpty()) {
@@ -384,10 +452,39 @@ public final class RadialIconScreen extends Screen {
           : this.query.isEmpty() ? "menu.openorigins.icon_picker.pack_empty"
               : "menu.openorigins.icon_picker.pack_no_matches");
       graphics.text(this.font, empty, this.width / 2 - this.font.width(empty) / 2,
-          this.height / 2, 0xFFAAAAAA);
-      return;
+          this.gridTop + 40, TEXT_DIM);
+    } else {
+      this.drawGrid(graphics, mouseX, mouseY, cells);
     }
 
+    Component pageText = Component.literal((this.page + 1) + "/" + this.pageCount());
+    graphics.text(this.font, pageText, this.width - 12 - this.font.width(pageText),
+        this.height - 34, TEXT_DIM);
+    if (this.isMine() && this.query.isEmpty()) {
+      Component hint = Component.translatable("menu.openorigins.icon_picker.hint");
+      graphics.text(this.font, hint, this.panelX + 8, this.panelY + this.panelH - 14,
+          0xFF777777);
+    }
+  }
+
+  /** Settings-style tab strip: text, hairlines between, orange underline when picked. */
+  private void drawTabs(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    int hovered = this.tabAt(mouseX, mouseY);
+    for (int i = 0; i < this.tabX.length; i++) {
+      boolean active = i == this.tabIndex;
+      int color = active ? TEXT : i == hovered ? TEXT : TEXT_DIM;
+      Component text = Component.literal(this.tabText(i));
+      graphics.text(this.font, text, this.tabX[i] + (this.tabW[i] - this.font.width(text)) / 2,
+          this.tabY + 5, color);
+      if (active) {
+        graphics.fill(this.tabX[i], this.tabY + TAB_H, this.tabX[i] + this.tabW[i],
+            this.tabY + TAB_H + 2, ACCENT);
+      }
+    }
+  }
+
+  private void drawGrid(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+      List<Cell> cells) {
     int hovered = this.cellAt(mouseX, mouseY);
     int first = this.page * this.shownRows * this.cols;
     String current = this.selected();
@@ -402,17 +499,15 @@ public final class RadialIconScreen extends Screen {
         int y = this.gridTop + row * (CELL + GAP);
         String value = cell.pack() != null ? RadialPackIcons.packValue(cell.pack())
             : cell.file();
-        boolean selected = value == null ? current == null
-            : value.equals(current);
+        boolean selected = value == null ? current == null : value.equals(current);
         if (index == hovered) {
-          graphics.fill(x - 2, y - 2, x + CELL - 2, y + CELL - 2, 0x40FFFFFF);
+          graphics.fill(x - 2, y - 2, x + CELL - 2, y + CELL - 2, 0x30FFFFFF);
         }
         if (selected) {
-          int mark = 0xFF7CFC9B;
-          graphics.fill(x - 2, y - 2, x + CELL - 2, y - 1, mark);
-          graphics.fill(x - 2, y + CELL - 3, x + CELL - 2, y + CELL - 2, mark);
-          graphics.fill(x - 2, y - 2, x - 1, y + CELL - 2, mark);
-          graphics.fill(x + CELL - 3, y - 2, x + CELL - 2, y + CELL - 2, mark);
+          graphics.fill(x - 2, y - 2, x + CELL - 2, y - 1, ACCENT);
+          graphics.fill(x - 2, y + CELL - 3, x + CELL - 2, y + CELL - 2, ACCENT);
+          graphics.fill(x - 2, y - 2, x - 1, y + CELL - 2, ACCENT);
+          graphics.fill(x + CELL - 3, y - 2, x + CELL - 2, y + CELL - 2, ACCENT);
         }
         if (cell.pack() != null) {
           RadialPackIcons.drawFitted(graphics, cell.pack(), x + (CELL - ICON) / 2,
@@ -428,15 +523,6 @@ public final class RadialIconScreen extends Screen {
           }
         }
       }
-    }
-
-    Component pageText = Component.literal((this.page + 1) + "/" + this.pageCount());
-    graphics.text(this.font, pageText, this.width - 12 - this.font.width(pageText),
-        this.height - 34, 0xFFAAAAAA);
-    if (this.isMine() && this.query.isEmpty()) {
-      Component hint = Component.translatable("menu.openorigins.icon_picker.hint");
-      graphics.text(this.font, hint, this.width / 2 - this.font.width(hint) / 2,
-          this.height - 20, 0xFF777777);
     }
   }
 
