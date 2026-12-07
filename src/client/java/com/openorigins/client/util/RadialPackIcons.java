@@ -1,7 +1,8 @@
 package com.openorigins.client.util;
 
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 
@@ -10,9 +11,13 @@ import java.util.Locale;
  *
  * <p>Badges come first: they are a few hundred small square icons, which is
  * exactly what a round button needs. Everything else is a hand-picked set of
- * folders whose art also reads well at button size. The paths are looked up in
- * the packs at runtime and only the visible pixels are used, so nothing from
- * the server pack is redistributed with the mod.
+ * folders whose art also reads well at button size.
+ *
+ * <p>The list is read from the loaded packs at runtime; the bundled
+ * {@code radial_pack_icons.txt} holds the same paths for the packs whose
+ * listing API this client cannot call (26.3 replaced the predicate argument),
+ * so the grid is never empty just because the version differs. Only paths are
+ * bundled — every pixel is read from the player's own packs.
  */
 public final class RadialPackIcons {
   private RadialPackIcons() {}
@@ -57,30 +62,78 @@ public final class RadialPackIcons {
   /** One titled block of the picker. */
   public record Section(String titleKey, List<String> paths) {}
 
+  /** The bundled fallback, loaded once. */
+  private static List<String> bundledBadges;
+  private static List<String> bundledExtras;
+
   /** Ordering matters: the first section is the one the user asked for. */
   public static List<Section> sections() {
     List<String> badges = collect(BADGE_DIRS);
     List<String> extras = collect(EXTRA_DIRS);
+    if (badges.isEmpty() && extras.isEmpty()) {
+      loadBundled();
+      badges = bundledBadges == null ? List.of() : bundledBadges;
+      extras = bundledExtras == null ? List.of() : bundledExtras;
+    }
     // A picture listed in both places belongs to the badge block only.
+    extras = new ArrayList<>(extras);
     extras.removeAll(badges);
     List<Section> out = new ArrayList<>(2);
     if (!badges.isEmpty()) {
       out.add(new Section("menu.openorigins.icon_picker.pack_badges", badges));
     }
     if (!extras.isEmpty()) {
-      out.add(new Section("menu.openorigins.icon_picker.pack_more", extras));
+      out.add(new Section("menu.openorigins.icon_picker.pack_more", List.copyOf(extras)));
     }
     return out;
   }
 
   private static List<String> collect(String[] dirs) {
-    LinkedHashSet<String> seen = new LinkedHashSet<>();
+    java.util.LinkedHashSet<String> seen = new java.util.LinkedHashSet<>();
     for (String dir : dirs) {
       for (String path : ServerPackIcons.list(dir)) {
         seen.add(path);
       }
     }
     return List.copyOf(seen);
+  }
+
+  /** Reads {@code /radial_pack_icons.txt}: "badges N" and "more N" blocks. */
+  private static synchronized void loadBundled() {
+    if (bundledBadges != null) {
+      return;
+    }
+    List<String> badges = new ArrayList<>();
+    List<String> extras = new ArrayList<>();
+    try (InputStream in = RadialPackIcons.class.getResourceAsStream("/radial_pack_icons.txt")) {
+      if (in != null) {
+        String text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        List<String> target = null;
+        for (String raw : text.split("\n")) {
+          String line = raw.strip();
+          if (line.isEmpty() || line.startsWith("#")) {
+            continue;
+          }
+          if (line.startsWith("badges ")) {
+            target = badges;
+            continue;
+          }
+          if (line.startsWith("more ")) {
+            target = extras;
+            continue;
+          }
+          if (target != null) {
+            target.add(line);
+          }
+        }
+      }
+    } catch (Throwable t) {
+      DebugLog.warn("[radial] bundled pack icon list unreadable", t);
+    }
+    bundledBadges = List.copyOf(badges);
+    bundledExtras = List.copyOf(extras);
+    DebugLog.info("[radial] bundled pack icons: {} badges, {} others", badges.size(),
+        extras.size());
   }
 
   /** Readable row label: file name without extension, underscores to spaces. */

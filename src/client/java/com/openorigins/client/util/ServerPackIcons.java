@@ -150,6 +150,9 @@ public final class ServerPackIcons {
     } catch (Throwable t) {
       DebugLog.warn("[radial] pack listing failed for '{}'", dir, t);
     }
+    if (out.isEmpty()) {
+      DebugLog.info("[radial] pack listing empty for '{}'", dir);
+    }
     java.util.Collections.sort(out);
     return out;
   }
