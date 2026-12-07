@@ -492,7 +492,7 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
             "config.openorigins.command_gap_hint", 0, 5000,
             () -> OpenOriginsConfig.getInstance().getCommandGapMs(),
             v -> OpenOriginsConfig.getInstance().setCommandGapMs(v), 250, 10));
-        out.add(new CycleRow(this, "config.openorigins.radial_fill",
+        CycleRow fillRow = new CycleRow(this, "config.openorigins.radial_fill",
             "config.openorigins.radial_fill_hint",
             () -> Component.translatable("config.openorigins.radial_fill."
                 + OpenOriginsConfig.getInstance().getRadialFill().name()
@@ -501,7 +501,14 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
             () -> OpenOriginsConfig.getInstance()
                 .setRadialFill(OpenOriginsConfig.RadialFill.ON),
             () -> OpenOriginsConfig.getInstance().getRadialFill()
-                == OpenOriginsConfig.RadialFill.ON));
+                == OpenOriginsConfig.RadialFill.ON);
+        // Same colours as the on/off switches: green on, amber hidden, red off.
+        fillRow.withValueStyle(() -> switch (OpenOriginsConfig.getInstance().getRadialFill()) {
+          case ON -> net.minecraft.ChatFormatting.GREEN;
+          case HIDDEN -> net.minecraft.ChatFormatting.GOLD;
+          case OFF -> net.minecraft.ChatFormatting.RED;
+        });
+        out.add(fillRow);
       }
       if (category == com.openorigins.client.FeatureCategory.MISC) {
         out.add(new CycleRow(this, "config.openorigins.scan_key",
@@ -1131,6 +1138,8 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
     private final java.util.function.BooleanSupplier isDefault;
     private final Button resetButton;
     private java.util.function.Supplier<net.minecraft.network.chat.Component> suffix;
+    /** Optional colour of the value text: green for on, red for off, and so on. */
+    private java.util.function.Supplier<net.minecraft.ChatFormatting> valueStyle;
 
     public CycleRow(FeatureList list, String labelKey, String tooltipKey,
         java.util.function.Supplier<String> value, Runnable cycle) {
@@ -1166,12 +1175,23 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
     }
 
     public void refreshEntry() {
-      this.button.setMessage(Component.literal(this.value.get()));
+      net.minecraft.network.chat.MutableComponent text =
+          Component.literal(this.value.get());
+      net.minecraft.ChatFormatting style =
+          this.valueStyle == null ? null : this.valueStyle.get();
+      this.button.setMessage(style == null ? text : text.withStyle(style));
       this.resetButton.active = this.reset != null && !this.isDefault.getAsBoolean();
     }
 
     public void setSuffix(java.util.function.Supplier<net.minecraft.network.chat.Component> suffix) {
       this.suffix = suffix;
+    }
+
+    public CycleRow withValueStyle(
+        java.util.function.Supplier<net.minecraft.ChatFormatting> style) {
+      this.valueStyle = style;
+      this.refreshEntry();
+      return this;
     }
 
     @Override
