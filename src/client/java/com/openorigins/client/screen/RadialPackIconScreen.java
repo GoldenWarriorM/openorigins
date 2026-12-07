@@ -180,7 +180,7 @@ public final class RadialPackIconScreen extends Screen {
           graphics.fill(x - 2, y - 2, x - 1, y + CELL - 2, mark);
           graphics.fill(x + CELL - 3, y - 2, x + CELL - 2, y + CELL - 2, mark);
         }
-        var icon = ServerPackIcons.get(path);
+        var icon = RadialPackIcons.icon(path);
         if (icon.isPresent()) {
           ServerPackIcons.LoadedIcon li = icon.get();
           VersionCompat.blitFull(graphics, li.textureId(), x + (CELL - ICON) / 2,

@@ -331,7 +331,7 @@ public final class RadialIconScreen extends Screen {
   private static void drawIcon(GuiGraphicsExtractor graphics, String value, int x, int y) {
     String pack = RadialPackIcons.packPath(value);
     if (pack != null) {
-      var icon = ServerPackIcons.get(pack);
+      var icon = RadialPackIcons.icon(pack);
       if (icon.isPresent()) {
         ServerPackIcons.LoadedIcon li = icon.get();
         VersionCompat.blitFull(graphics, li.textureId(), x, y, 0.0F, 0.0F, 16, 16,

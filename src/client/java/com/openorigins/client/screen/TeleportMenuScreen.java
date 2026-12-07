@@ -317,7 +317,7 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
       } else {
         int[] tile = entry.tile;
         Optional<ServerPackIcons.LoadedIcon> icon = tile == null
-            ? ServerPackIcons.get(entry.packPath)
+            ? com.openorigins.client.util.RadialPackIcons.icon(entry.packPath)
             : ServerPackIcons.get(entry.packPath, tile[0], tile[1], tile[2], tile[3]);
         if (icon.isPresent()) {
           tex = icon.get().textureId();

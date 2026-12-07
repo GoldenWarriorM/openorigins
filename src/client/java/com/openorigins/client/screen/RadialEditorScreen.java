@@ -2,6 +2,7 @@ package com.openorigins.client.screen;
 
 import com.openorigins.client.util.HomeInfoCache;
 import com.openorigins.client.util.RadialActions;
+import com.openorigins.client.util.RadialPackIcons;
 import com.openorigins.client.util.RadialCustom;
 import com.openorigins.client.util.RadialLayout;
 import com.openorigins.client.util.ServerPackIcons;
@@ -555,7 +556,7 @@ public final class RadialEditorScreen extends Screen {
         th = user.get().height();
       } else {
         int[] tile = action.tile();
-        var icon = tile == null ? ServerPackIcons.get(action.packPath())
+        var icon = tile == null ? RadialPackIcons.icon(action.packPath())
             : ServerPackIcons.get(action.packPath(), tile[0], tile[1], tile[2], tile[3]);
         if (icon.isEmpty()) {
           return;

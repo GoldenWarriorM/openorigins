@@ -202,7 +202,7 @@ public final class RadialCustomScreen extends Screen {
     int ix = x + LABEL_W;
     int iy = y + 14 + ROW * 3 + 2;
     if (this.iconPack != null && !this.iconPack.isBlank()) {
-      var pack = ServerPackIcons.get(this.iconPack);
+      var pack = RadialPackIcons.icon(this.iconPack);
       if (pack.isPresent()) {
         ServerPackIcons.LoadedIcon li = pack.get();
         VersionCompat.blitFull(graphics, li.textureId(), ix, iy, 0.0F, 0.0F, 16, 16,

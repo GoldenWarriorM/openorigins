@@ -136,6 +136,25 @@ public final class RadialPackIcons {
         extras.size());
   }
 
+  /**
+   * Loads one pack picture for a button. Badge PNGs are 32x32 sheets of four
+   * 16x16 states (completed, completed bare, alternate, empty); only the
+   * completed one in the top-left corner is a usable icon.
+   */
+  public static java.util.Optional<ServerPackIcons.LoadedIcon> icon(String packPath) {
+    if (packPath == null || packPath.isBlank()) {
+      return java.util.Optional.empty();
+    }
+    if (isBadgeSheet(packPath)) {
+      return ServerPackIcons.get(packPath, 0, 0, 16, 16);
+    }
+    return ServerPackIcons.get(packPath);
+  }
+
+  public static boolean isBadgeSheet(String packPath) {
+    return packPath != null && packPath.contains("/badge_icons/");
+  }
+
   /** Readable row label: file name without extension, underscores to spaces. */
   public static String label(String path) {
     if (path == null) {
