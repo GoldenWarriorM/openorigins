@@ -10,10 +10,13 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
- * Grid of the server pack's own pictures (badges first, then menu art), for
- * picking a radial button's icon. Clicking a cell hands the choice back to the
- * caller; the pack is read at runtime, so the grid follows the current version
- * of the server's resource pack.
+ * Grid of the server pack's own pictures (badges, menus, items), for picking a
+ * radial button's icon. Clicking a cell hands the choice back to the caller; the
+ * pack is read at runtime, so the grid follows the current version of the
+ * server's resource pack.
+ *
+ * <p>The grid is paged: one wheel notch or one arrow shows the next whole
+ * screenful, never a single row.
  */
 public final class RadialPackIconScreen extends Screen {
   private static final int CELL = 30;
@@ -26,7 +29,7 @@ public final class RadialPackIconScreen extends Screen {
 
   private List<RadialPackIcons.Section> sections = List.of();
   private int sectionIndex;
-  private int scroll;
+  private int page;
   private int cols = 1;
   private int gridX;
   private int gridTop;
@@ -44,14 +47,14 @@ public final class RadialPackIconScreen extends Screen {
   protected void init() {
     this.sections = RadialPackIcons.sections();
     this.sectionIndex = Math.min(this.sectionIndex, Math.max(0, this.sections.size() - 1));
-    this.scroll = 0;
+    this.page = 0;
     this.gridTop = 78;
     this.gridBottom = this.height - 46;
     this.cols = Math.max(4, (this.width - 60) / (CELL + GAP));
     this.gridX = this.width / 2 - this.cols * (CELL + GAP) / 2;
     this.shownRows = Math.max(1, (this.gridBottom - this.gridTop) / (CELL + GAP));
 
-    // One tab per section: badges fill several screens, the rest fit one.
+    // One tab per section: badges fill several pages, the rest fit one.
     int tabs = Math.max(1, this.sections.size());
     int tabW = Math.min(160, (this.width - 40 - (tabs - 1) * 6) / tabs);
     int totalW = tabW * tabs + (tabs - 1) * 6;
@@ -62,9 +65,13 @@ public final class RadialPackIconScreen extends Screen {
           .bounds(tx + i * (tabW + 6), 48, tabW, 20).build());
     }
 
+    this.addRenderableWidget(Button.builder(Component.literal("<"), b -> this.flip(-1))
+        .bounds(this.width / 2 - 96, this.height - 38, 30, 20).build());
     this.addRenderableWidget(Button.builder(
         Component.translatable("menu.openorigins.icon_picker.done"), b -> this.back())
         .bounds(this.width / 2 - 60, this.height - 38, 120, 20).build());
+    this.addRenderableWidget(Button.builder(Component.literal(">"), b -> this.flip(1))
+        .bounds(this.width / 2 + 66, this.height - 38, 30, 20).build());
   }
 
   private Component tabLabel(int index) {
@@ -78,7 +85,12 @@ public final class RadialPackIconScreen extends Screen {
 
   private void showSection(int index) {
     this.sectionIndex = index;
-    this.scroll = 0;
+    this.page = 0;
+  }
+
+  /** One wheel notch or arrow button: the next whole page. */
+  private void flip(int delta) {
+    this.page = Math.max(0, Math.min(this.pageCount() - 1, this.page + delta));
   }
 
   private List<String> paths() {
@@ -88,20 +100,19 @@ public final class RadialPackIconScreen extends Screen {
     return this.sections.get(this.sectionIndex).paths();
   }
 
-  private int maxScroll() {
-    return Math.max(0, this.rowCount() - this.shownRows);
-  }
-
   private int rowCount() {
     int n = this.paths().size();
     return (n + this.cols - 1) / this.cols;
   }
 
+  private int pageCount() {
+    return Math.max(1, (this.rowCount() + this.shownRows - 1) / this.shownRows);
+  }
+
   @Override
   public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
     if (vertical != 0) {
-      this.scroll = Math.max(0, Math.min(this.maxScroll(),
-          this.scroll - (int) Math.signum(vertical)));
+      this.flip((int) -Math.signum(vertical));
       return true;
     }
     return super.mouseScrolled(mouseX, mouseY, horizontal, vertical);
@@ -133,11 +144,12 @@ public final class RadialPackIconScreen extends Screen {
       return -1;
     }
     int col = (int) ((mx - this.gridX) / (CELL + GAP));
-    int row = (int) ((my - this.gridTop) / (CELL + GAP)) + this.scroll;
-    if (col < 0 || col >= this.cols || row < 0) {
+    int row = (int) ((my - this.gridTop) / (CELL + GAP));
+    if (col < 0 || col >= this.cols || row < 0 || row >= this.shownRows) {
       return -1;
     }
-    return row * this.cols + col;
+    int index = (this.page * this.shownRows + row) * this.cols + col;
+    return index < 0 ? -1 : index;
   }
 
   @Override
@@ -157,24 +169,18 @@ public final class RadialPackIconScreen extends Screen {
       graphics.text(this.font, this.subtitle,
           this.width / 2 - this.font.width(this.subtitle) / 2, 30, 0xFFBFC6D2);
     }
-    if (this.sections.isEmpty()) {
+    List<String> paths = this.paths();
+    if (paths.isEmpty()) {
       Component empty = Component.translatable("menu.openorigins.icon_picker.pack_empty");
       graphics.text(this.font, empty, this.width / 2 - this.font.width(empty) / 2,
           this.height / 2, 0xFFAAAAAA);
       return;
     }
-    List<String> paths = this.paths();
-    if (paths.isEmpty()) {
-      Component empty = Component.translatable(
-          "menu.openorigins.icon_picker.pack_empty");
-      graphics.text(this.font, empty, this.width / 2 - this.font.width(empty) / 2,
-          this.height / 2, 0xFFAAAAAA);
-      return;
-    }
     int hovered = this.cellAt(mouseX, mouseY);
+    int first = this.page * this.shownRows * this.cols;
     for (int row = 0; row < this.shownRows; row++) {
       for (int col = 0; col < this.cols; col++) {
-        int index = (this.scroll + row) * this.cols + col;
+        int index = first + row * this.cols + col;
         if (index >= paths.size()) {
           break;
         }
@@ -199,6 +205,7 @@ public final class RadialPackIconScreen extends Screen {
         }
       }
     }
+
     Component hint = Component.translatable("menu.openorigins.icon_picker.pack_hide_hint");
     graphics.text(this.font, hint, 12, this.height - 34, 0xFF808080);
     int marked = RadialPackIcons.markedCount();
@@ -207,13 +214,9 @@ public final class RadialPackIconScreen extends Screen {
       graphics.text(this.font, count, 12 + this.font.width(hint) + 6, this.height - 34,
           0xFFFF7A7A);
     }
-    if (this.maxScroll() > 0) {
-      // Rows on screen, not a page number: "1-6 / 10" for the first screenful.
-      Component more = Component.literal((this.scroll + 1) + "-"
-          + Math.min(this.scroll + this.shownRows, this.rowCount()) + " / " + this.rowCount());
-      graphics.text(this.font, more, this.width - 12 - this.font.width(more),
-          this.height - 34, 0xFF808080);
-    }
+    Component pageText = Component.literal((this.page + 1) + "/" + this.pageCount());
+    graphics.text(this.font, pageText, this.width - 12 - this.font.width(pageText),
+        this.height - 34, 0xFFBFBFBF);
   }
 
   /** Red frame and cross over a marked picture: it stays visible and clickable. */
