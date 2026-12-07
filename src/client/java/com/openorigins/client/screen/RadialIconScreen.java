@@ -130,7 +130,8 @@ public final class RadialIconScreen extends Screen {
     this.tabY = this.panelY + 8;
 
     this.layoutTabs();
-    this.searchBox = new EditBox(this.font, this.width / 2 - 110, this.panelY + 34, 220, 18,
+    // Search sits inset in its own shaded row, the way the settings screen does it.
+    this.searchBox = new EditBox(this.font, this.panelX + 14, this.panelY + 32, 260, 18,
         Component.translatable("menu.openorigins.icon_picker.pack_search"));
     this.searchBox.setMaxLength(48);
     this.searchBox.setValue(this.query);
@@ -160,7 +161,7 @@ public final class RadialIconScreen extends Screen {
         b -> this.openFolder()).bounds(mineLeft + mineW + 8, contextY, mineW, 20).build());
     this.uselessButton = this.addRenderableWidget(Button.builder(this.uselessLabel(),
             b -> this.toggleUseless())
-        .bounds(this.width / 2 - 80, contextY, 160, 20).build());
+        .bounds(18, this.height - 40, 160, 20).build());
 
     int left = this.width / 2 - 96;
     int row = this.height - 40;
@@ -424,8 +425,8 @@ public final class RadialIconScreen extends Screen {
     graphics.fill(right - 1, this.panelY, right, bottom, HAIRLINE);
     graphics.fill(this.panelX + 8, this.tabY + TAB_H + 4, right - 8, this.tabY + TAB_H + 5,
         HAIRLINE);
-    graphics.fill(this.width / 2 - 110, this.panelY + 34, this.width / 2 + 110,
-        this.panelY + 52, 0x60000000);
+    graphics.fill(this.panelX + 8, this.panelY + 30, right - 8, this.panelY + 55,
+        0x40000000);
   }
 
   @Override
