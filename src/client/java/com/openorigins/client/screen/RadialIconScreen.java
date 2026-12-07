@@ -88,9 +88,8 @@ public final class RadialIconScreen extends Screen {
   private int cellsTab = -1;
   private String cellsQuery = "\u0000";
   private boolean cellsShowMarked;
-  /** Tab captions and the library line, built when the data changes. */
+  /** Tab captions, built when the data changes. */
   private String[] tabTexts = new String[0];
-  private Component statusText = Component.empty();
 
   public RadialIconScreen(String actionId) {
     super(Component.translatable("menu.openorigins.icon_picker.title"));
@@ -138,16 +137,16 @@ public final class RadialIconScreen extends Screen {
 
     // Panel geometry: a shaded sheet between the header and the footer buttons.
     this.panelX = 18;
-    this.panelY = 42;
+    this.panelY = 36;
     this.panelW = this.width - 36;
-    this.panelH = this.height - 78 - this.panelY;
+    this.panelH = this.height - 70 - this.panelY;
     this.tabY = this.panelY + 8;
 
     this.layoutTabs();
     // Search sits centred in its own shaded row, the way the settings screen does it.
     this.searchW = Math.min(360, this.panelW - 40);
     this.searchBox = new EditBox(this.font, this.width / 2 - this.searchW / 2,
-        this.panelY + 31, this.searchW, 18,
+        this.panelY + 35, this.searchW, 18,
         Component.translatable("menu.openorigins.icon_picker.pack_search"));
     this.searchBox.setMaxLength(48);
     this.searchBox.setValue(this.query);
@@ -158,9 +157,9 @@ public final class RadialIconScreen extends Screen {
     });
     this.addRenderableWidget(this.searchBox);
 
-    this.gridTop = this.panelY + 62;
-    // Leave the library line its own strip along the panel's bottom edge.
-    this.gridBottom = this.panelY + this.panelH - 24;
+    this.gridTop = this.panelY + 60;
+    // The grid takes the panel down to its lower edge: no footer line.
+    this.gridBottom = this.panelY + this.panelH - 6;
     this.gridTop = Math.min(this.gridTop, this.gridBottom - CELL);
     this.cols = Math.max(4, (this.panelW - 24) / (CELL + GAP));
     this.gridX = this.width / 2 - this.cols * (CELL + GAP) / 2;
@@ -214,7 +213,6 @@ public final class RadialIconScreen extends Screen {
     for (int i = 0; i < n; i++) {
       this.tabTexts[i] = this.tabText(i);
     }
-    this.statusText = this.statusLine();
   }
 
   private void buildTabs() {
@@ -477,7 +475,7 @@ public final class RadialIconScreen extends Screen {
     graphics.fill(right - 1, this.panelY, right, bottom, HAIRLINE);
     graphics.fill(this.panelX + 8, this.tabY + TAB_H + 4, right - 8, this.tabY + TAB_H + 5,
         HAIRLINE);
-    graphics.fill(this.panelX + 8, this.panelY + 29, right - 8, this.panelY + 51,
+    graphics.fill(this.panelX + 8, this.panelY + 33, right - 8, this.panelY + 55,
         0x40000000);
   }
 
@@ -513,45 +511,6 @@ public final class RadialIconScreen extends Screen {
     Component pageText = Component.literal((this.page + 1) + "/" + this.pageCount());
     graphics.text(this.font, pageText, this.width - 12 - this.font.width(pageText),
         this.height - 34, TEXT_DIM);
-
-    // Library line along the panel's lower edge: what is loaded where.
-    graphics.text(this.font, this.statusText, this.panelX + 8,
-        this.panelY + this.panelH - 14, 0xFF777777);
-  }
-
-  /** One line describing the library behind the tabs, and the current tab's count. */
-  private Component statusLine() {
-    StringBuilder out = new StringBuilder();
-    if (this.isMine()) {
-      int own = this.tabs.isEmpty() ? 0 : this.tabs.get(0).cells().size();
-      if (this.canReset() && own > 0) {
-        own--;
-      }
-      out.append("Your PNGs ").append(own)
-          .append(" · config/openorigins/radial_icons");
-    } else {
-      out.append("Library ");
-      boolean first = true;
-      for (RadialPackIcons.Section section : RadialPackIcons.sections()) {
-        if (!first) {
-          out.append(" · ");
-        }
-        out.append(shortName(section.titleKey())).append(' ').append(section.paths().size());
-        first = false;
-      }
-      int marked = RadialPackIcons.markedCount();
-      if (marked > 0) {
-        out.append(" · ").append(marked).append(" useless");
-      }
-    }
-    return Component.literal(out.toString());
-  }
-
-  /** "Pack: badges 163" reads as just "badges" in the status line. */
-  private String shortName(String titleKey) {
-    String text = Component.translatable(titleKey).getString();
-    int cut = text.lastIndexOf(": ");
-    return cut >= 0 ? text.substring(cut + 2) : text;
   }
 
   /** Settings-style tab strip: text, hairlines between, orange underline when picked. */
