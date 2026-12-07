@@ -79,6 +79,19 @@ public final class RadialIconScreen extends Screen {
   /** Marked pack pictures stay out of the grid until the toggle asks for them. */
   private boolean showMarked;
 
+  /**
+   * The filtered grid is built once per tab, search text or toggle and reused
+   * for every frame and hit test: rebuilding it per call meant thousands of
+   * allocations and list walks per frame, which made the screen lag.
+   */
+  private List<Cell> cellsCache = List.of();
+  private int cellsTab = -1;
+  private String cellsQuery = "\u0000";
+  private boolean cellsShowMarked;
+  /** Tab captions and the library line, built when the data changes. */
+  private String[] tabTexts = new String[0];
+  private Component statusText = Component.empty();
+
   public RadialIconScreen(String actionId) {
     super(Component.translatable("menu.openorigins.icon_picker.title"));
     this.actionId = actionId;
@@ -141,6 +154,7 @@ public final class RadialIconScreen extends Screen {
     this.searchBox.setResponder(text -> {
       this.query = text == null ? "" : text.strip().toLowerCase(Locale.ROOT);
       this.page = 0;
+      this.layoutTabs();
     });
     this.addRenderableWidget(this.searchBox);
 
@@ -196,6 +210,11 @@ public final class RadialIconScreen extends Screen {
       this.tabX[i] = x;
       x += this.tabW[i] + 10;
     }
+    this.tabTexts = new String[n];
+    for (int i = 0; i < n; i++) {
+      this.tabTexts[i] = this.tabText(i);
+    }
+    this.statusText = this.statusLine();
   }
 
   private void buildTabs() {
@@ -222,7 +241,28 @@ public final class RadialIconScreen extends Screen {
 
   private String tabText(int index) {
     Tab tab = this.tabs.get(index);
-    return tab.label().getString() + " " + this.cells(index).size();
+    int count = index == this.tabIndex ? this.cells().size() : this.countCells(index);
+    return tab.label().getString() + " " + count;
+  }
+
+  /** Counts one tab without building its list (tabs other than the current one). */
+  private int countCells(int index) {
+    if (index < 0 || index >= this.tabs.size()) {
+      return 0;
+    }
+    if (index == this.tabIndex) {
+      return this.cells().size();
+    }
+    int n = 0;
+    for (Cell cell : this.tabs.get(index).cells()) {
+      if (cell.pack() != null && !this.showMarked && RadialPackIcons.isMarked(cell.pack())) {
+        continue;
+      }
+      if (this.matches(cell)) {
+        n++;
+      }
+    }
+    return n;
   }
 
   private void showTab(int index) {
@@ -278,7 +318,15 @@ public final class RadialIconScreen extends Screen {
   }
 
   private List<Cell> cells() {
-    return this.cells(this.tabIndex);
+    if (this.cellsTab == this.tabIndex && this.cellsShowMarked == this.showMarked
+        && this.cellsQuery.equals(this.query)) {
+      return this.cellsCache;
+    }
+    this.cellsCache = List.copyOf(this.cells(this.tabIndex));
+    this.cellsTab = this.tabIndex;
+    this.cellsQuery = this.query;
+    this.cellsShowMarked = this.showMarked;
+    return this.cellsCache;
   }
 
   /** Names are file names: "crate key" finds crate_key.png once spaces are removed. */
@@ -467,9 +515,8 @@ public final class RadialIconScreen extends Screen {
         this.height - 34, TEXT_DIM);
 
     // Library line along the panel's lower edge: what is loaded where.
-    Component status = this.statusLine();
-    graphics.text(this.font, status, this.panelX + 8, this.panelY + this.panelH - 14,
-        0xFF777777);
+    graphics.text(this.font, this.statusText, this.panelX + 8,
+        this.panelY + this.panelH - 14, 0xFF777777);
   }
 
   /** One line describing the library behind the tabs, and the current tab's count. */
@@ -513,7 +560,8 @@ public final class RadialIconScreen extends Screen {
     for (int i = 0; i < this.tabX.length; i++) {
       boolean active = i == this.tabIndex;
       int color = active ? TEXT : i == hovered ? TEXT : TEXT_DIM;
-      Component text = Component.literal(this.tabText(i));
+      Component text = Component.literal(i < this.tabTexts.length ? this.tabTexts[i]
+          : this.tabText(i));
       graphics.text(this.font, text, this.tabX[i] + (this.tabW[i] - this.font.width(text)) / 2,
           this.tabY + 5, color);
       if (active) {
