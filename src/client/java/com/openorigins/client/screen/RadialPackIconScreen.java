@@ -166,12 +166,6 @@ public final class RadialPackIconScreen extends Screen {
         this.sink.accept(RadialPackIcons.packValue(path));
         return true;
       }
-      // Right-click marks a useless picture in place, so a mistake is one more
-      // right-click away: the cell stays where it was with a red cross.
-      if (event.button() == VersionCompat.mouseRight()) {
-        RadialPackIcons.toggleMarked(path);
-        return true;
-      }
     }
     return super.mouseClicked(event, doubleClick);
   }
@@ -243,14 +237,6 @@ public final class RadialPackIconScreen extends Screen {
       }
     }
 
-    Component hint = Component.translatable("menu.openorigins.icon_picker.pack_hide_hint");
-    graphics.text(this.font, hint, 12, this.height - 34, 0xFF808080);
-    int marked = RadialPackIcons.markedCount();
-    if (marked > 0) {
-      Component count = Component.literal("(" + marked + " marked)");
-      graphics.text(this.font, count, 12 + this.font.width(hint) + 6, this.height - 34,
-          0xFFFF7A7A);
-    }
     Component pageText = Component.literal((this.page + 1) + "/" + this.pageCount());
     graphics.text(this.font, pageText, this.width - 12 - this.font.width(pageText),
         this.height - 34, 0xFFBFBFBF);

@@ -1,6 +1,5 @@
 package com.openorigins.client.util;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import java.io.InputStream;
@@ -208,10 +207,10 @@ public final class RadialPackIcons {
   }
 
   /**
-   * Pictures the player marked useless in the picker. Marking never touches the
-   * pack and never hides anything for good: the cell keeps its place in the grid
-   * with a red cross, so a second right-click undoes the mark. The list survives
-   * restarts in {@code config/openorigins_radial_marked_icons.json}.
+   * Pictures the player marked useless: they are left out of the grid unless the
+   * picker's toggle asks for them. The list is read-only in game; it lives in
+   * {@code config/openorigins_radial_marked_icons.json} and nothing in the pack
+   * is ever touched.
    */
   private static final LinkedHashSet<String> MARKED = new LinkedHashSet<>();
   private static boolean markedLoaded;
@@ -224,28 +223,6 @@ public final class RadialPackIcons {
   public static synchronized int markedCount() {
     ensureMarked();
     return MARKED.size();
-  }
-
-  public static synchronized List<String> markedPaths() {
-    ensureMarked();
-    return List.copyOf(MARKED);
-  }
-
-  /** Marks a picture, or clears the mark. Returns true when it is marked now. */
-  public static synchronized boolean toggleMarked(String path) {
-    ensureMarked();
-    if (path == null || path.isBlank()) {
-      return false;
-    }
-    boolean marked;
-    if (MARKED.remove(path)) {
-      marked = false;
-    } else {
-      MARKED.add(path);
-      marked = true;
-    }
-    writeMarked();
-    return marked;
   }
 
   private static Path markedFile() {
@@ -285,20 +262,6 @@ public final class RadialPackIcons {
     } catch (Throwable t) {
       DebugLog.warn("[radial] marked pack icon list unreadable, starting empty", t);
       MARKED.clear();
-    }
-  }
-
-  private static void writeMarked() {
-    try {
-      JsonArray array = new JsonArray();
-      for (String path : MARKED) {
-        array.add(path);
-      }
-      Path path = markedFile();
-      Files.createDirectories(path.getParent());
-      Files.writeString(path, array.toString(), StandardCharsets.UTF_8);
-    } catch (Throwable t) {
-      DebugLog.warn("[radial] marked pack icon list save failed", t);
     }
   }
 
