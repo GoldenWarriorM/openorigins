@@ -3,10 +3,13 @@ package com.openorigins.client.screen;
 import com.openorigins.client.util.IconImport;
 import com.openorigins.client.util.RadialActions;
 import com.openorigins.client.util.RadialCustom;
+import com.openorigins.client.util.RadialPackIcons;
+import com.openorigins.client.util.ServerPackIcons;
 import com.openorigins.client.util.UserIcons;
 import com.openorigins.client.util.VersionCompat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -15,27 +18,59 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
- * Icon picker for one radial button: the pack's own picture plus every PNG from
- * {@code config/openorigins/radial_icons/}. Picking a row saves at once.
+ * Icon picker for one radial button: the pack's own picture, the server pack's
+ * badges and menu art, and every PNG from {@code config/openorigins/radial_icons/}.
+ *
+ * <p>Two modes: a built-in button's override, where picking saves at once, and
+ * a custom button's form, where the choice is handed back to the caller.
  */
 public final class RadialIconScreen extends Screen {
-  private static final int LIST_W = 280;
+  private static final int LIST_W = 300;
   private static final int ROW_H = 24;
 
+  /** Built-in override mode: the action whose picture is replaced. */
   private final String actionId;
+  /** Custom button mode: where the choice goes; null in built-in mode. */
+  private final Consumer<String> sink;
+  /** Subtitle in custom mode (the button's name). */
+  private final String subtitle;
+  /** Selection in custom mode, as the same {@code pack:}/{file} value. */
+  private String current;
+
   private IconList list;
   private boolean hasFiles;
 
   public RadialIconScreen(String actionId) {
     super(Component.translatable("menu.openorigins.icon_picker.title"));
     this.actionId = actionId;
+    this.sink = null;
+    this.subtitle = null;
+    this.current = null;
+  }
+
+  private RadialIconScreen(String subtitle, String current, Consumer<String> sink) {
+    super(Component.translatable("menu.openorigins.icon_picker.title"));
+    this.actionId = null;
+    this.sink = sink;
+    this.subtitle = subtitle;
+    this.current = current;
+  }
+
+  /** Picks a picture for a button that is not saved yet; the sink gets the value. */
+  public static RadialIconScreen forButton(String subtitle, String current,
+      Consumer<String> sink) {
+    return new RadialIconScreen(subtitle, current, sink);
+  }
+
+  private boolean isCallback() {
+    return this.sink != null;
   }
 
   private RadialActions.Action action() {
-    return RadialActions.byId(this.actionId);
+    return this.actionId == null ? null : RadialActions.byId(this.actionId);
   }
 
-  private boolean isCustom() {
+  private boolean isCustomAction() {
     RadialActions.Action a = this.action();
     return a != null && a.custom();
   }
@@ -58,8 +93,7 @@ public final class RadialIconScreen extends Screen {
     int buttonW = (LIST_W - 16) / 3;
     this.addRenderableWidget(Button.builder(
         Component.translatable("menu.openorigins.icon_picker.default"), b -> {
-          RadialCustom.setIcon(this.actionId, null);
-          this.back();
+          this.choose(null);
         }).bounds(x, this.height - 44, buttonW, 20).build());
     this.addRenderableWidget(Button.builder(
         Component.translatable("menu.openorigins.icon_picker.folder"),
@@ -71,14 +105,13 @@ public final class RadialIconScreen extends Screen {
     this.refresh();
   }
 
-  /** Native picker, then the imported PNG becomes this button's icon. */
+  /** Native picker: the imported PNG becomes the chosen picture. */
   private void browse() {
     IconImport.pick(name -> {
       if (name == null || this.minecraft == null || this.minecraft.gui.screen() != this) {
         return;
       }
-      RadialCustom.setIcon(this.actionId, name);
-      this.refresh();
+      this.choose(name);
     });
   }
 
@@ -87,27 +120,51 @@ public final class RadialIconScreen extends Screen {
       return;
     }
     List<IconRow> rows = new ArrayList<>();
-    if (!this.isCustom()) {
-      rows.add(new IconRow(null));
+    boolean builtInReset = !this.isCallback() && !this.isCustomAction() && this.action() != null;
+    if (builtInReset) {
+      // "No override": the pack's icon for this very button.
+      rows.add(new IconRow(null, null));
     }
     List<String> files = UserIcons.names();
     this.hasFiles = !files.isEmpty();
-    for (String name : files) {
-      rows.add(new IconRow(name));
+    if (!files.isEmpty()) {
+      rows.add(new IconRow(Component.translatable("menu.openorigins.icon_picker.mine"),
+          null));
+      for (String name : files) {
+        rows.add(new IconRow(null, name));
+      }
+    }
+    for (RadialPackIcons.Section section : RadialPackIcons.sections()) {
+      rows.add(new IconRow(Component.translatable(section.titleKey()), null));
+      for (String path : section.paths()) {
+        rows.add(new IconRow(null, RadialPackIcons.packValue(path)));
+      }
     }
     this.list.replaceEntries(rows);
   }
 
-  private String current() {
-    if (this.isCustom()) {
+  /** Raw override value of the current selection, or null. */
+  private String selected() {
+    if (this.isCallback()) {
+      return this.current;
+    }
+    if (this.isCustomAction()) {
       RadialCustom.Button b = RadialCustom.find(this.actionId);
+      if (b != null && b.packIcon() != null) {
+        return RadialPackIcons.packValue(b.packIcon());
+      }
       return b == null ? null : b.icon();
     }
     return RadialCustom.iconOf(this.actionId);
   }
 
-  private void pick(String fileName) {
-    RadialCustom.setIcon(this.actionId, fileName);
+  private void choose(String value) {
+    if (this.isCallback()) {
+      this.current = value;
+      this.sink.accept(value);
+      return;
+    }
+    RadialCustom.setIcon(this.actionId, value);
     this.back();
   }
 
@@ -139,9 +196,9 @@ public final class RadialIconScreen extends Screen {
     Component title = this.getTitle();
     graphics.text(this.font, title, this.width / 2 - this.font.width(title) / 2, 16,
         0xFFFFFFFF);
-    RadialActions.Action action = this.action();
-    if (action != null) {
-      Component name = action.title();
+    Component name = this.isCallback() ? Component.literal(this.subtitle == null ? "" : this.subtitle)
+        : this.action() == null ? null : this.action().title();
+    if (name != null) {
       graphics.text(this.font, name, this.width / 2 - this.font.width(name) / 2, 30,
           0xFFBFC6D2);
     }
@@ -187,25 +244,35 @@ public final class RadialIconScreen extends Screen {
   }
 
   private final class IconRow extends ObjectSelectionList.Entry<IconRow> {
-    /** Null is "the pack's own picture". */
-    private final String file;
+    /** Separator title, not clickable. */
+    private final Component header;
+    /** Null is "the pack's own picture of this button". */
+    private final String value;
 
-    IconRow(String file) {
-      this.file = file;
+    private IconRow(Component header, String value) {
+      this.header = header;
+      this.value = value;
     }
 
     @Override
     public Component getNarration() {
-      return Component.literal(this.file == null ? "default" : this.file);
+      if (this.header != null) {
+        return this.header;
+      }
+      if (this.value == null) {
+        return Component.translatable("menu.openorigins.icon_picker.pack_icon");
+      }
+      String pack = RadialPackIcons.packPath(this.value);
+      return Component.literal(pack == null ? this.value : RadialPackIcons.label(pack));
     }
 
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event,
         boolean doubleClick) {
-      if (event.button() != VersionCompat.mouseLeft()) {
+      if (this.header != null || event.button() != VersionCompat.mouseLeft()) {
         return false;
       }
-      pick(this.file);
+      choose(this.value);
       return true;
     }
 
@@ -213,29 +280,28 @@ public final class RadialIconScreen extends Screen {
     public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
         boolean hovered, float partialTick) {
       Minecraft mc = Minecraft.getInstance();
+      if (this.header != null) {
+        graphics.text(mc.font, this.header, this.getContentX() + 4,
+            this.getContentY() + 8, 0xFF7FDBFF);
+        return;
+      }
       int x = this.getContentX() + 4;
       int y = this.getContentY() + (ROW_H - 16) / 2;
-      boolean current = this.file == null ? current() == null
-          : this.file.equals(current());
-      if (this.file == null) {
+      String label;
+      if (this.value == null) {
         RadialActions.Action base = RadialActions.builtInById(actionId);
         if (base != null) {
           RadialEditorScreen.drawActionIcon(graphics, base, x, y, 16);
         }
-        Component label = Component.translatable("menu.openorigins.icon_picker.pack_icon");
-        graphics.text(mc.font, label, x + 22, this.getContentY() + 8,
-            hovered ? 0xFFFFFF80 : 0xFFDDDDDD);
+        label = Component.translatable("menu.openorigins.icon_picker.pack_icon").getString();
       } else {
-        var icon = UserIcons.get(this.file);
-        if (icon.isPresent()) {
-          var li = icon.get();
-          VersionCompat.blitFull(graphics, li.textureId(), x, y, 0.0F, 0.0F, 16, 16,
-              li.width(), li.height(), li.width(), li.height());
-        }
-        graphics.text(mc.font, this.file, x + 22, this.getContentY() + 8,
-            hovered ? 0xFFFFFF80 : 0xFFDDDDDD);
+        drawIcon(graphics, this.value, x, y);
+        String pack = RadialPackIcons.packPath(this.value);
+        label = pack == null ? this.value : RadialPackIcons.label(pack);
       }
-      if (current) {
+      graphics.text(mc.font, label, x + 22, this.getContentY() + 8,
+          hovered ? 0xFFFFFF80 : 0xFFDDDDDD);
+      if (java.util.Objects.equals(this.value, selected())) {
         // Drawn, not typed: the default font falls back to a squashed glyph for
         // the checkmark character.
         int cx = this.getContentX() + this.getContentWidth() - 16;
@@ -248,6 +314,26 @@ public final class RadialIconScreen extends Screen {
           graphics.fill(cx + 2 + i, cy + 7 - i, cx + 3 + i, cy + 9 - i, mark);
         }
       }
+    }
+  }
+
+  /** Row preview: a pack picture or one of the player's own PNGs, 16 px. */
+  private static void drawIcon(GuiGraphicsExtractor graphics, String value, int x, int y) {
+    String pack = RadialPackIcons.packPath(value);
+    if (pack != null) {
+      var icon = ServerPackIcons.get(pack);
+      if (icon.isPresent()) {
+        ServerPackIcons.LoadedIcon li = icon.get();
+        VersionCompat.blitFull(graphics, li.textureId(), x, y, 0.0F, 0.0F, 16, 16,
+            li.width(), li.height(), li.width(), li.height());
+      }
+      return;
+    }
+    var icon = UserIcons.get(value);
+    if (icon.isPresent()) {
+      var li = icon.get();
+      VersionCompat.blitFull(graphics, li.textureId(), x, y, 0.0F, 0.0F, 16, 16,
+          li.width(), li.height(), li.width(), li.height());
     }
   }
 }

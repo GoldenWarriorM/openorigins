@@ -30,7 +30,12 @@ import net.fabricmc.loader.api.FabricLoader;
 public final class RadialCustom {
   private RadialCustom() {}
 
-  public record Button(String id, String label, String command, boolean teleport, String icon) {}
+  /**
+   * @param icon     PNG from the player's icon folder, or null
+   * @param packIcon picture from the loaded packs (badges, menus...), or null
+   */
+  public record Button(String id, String label, String command, boolean teleport, String icon,
+      String packIcon) {}
 
   private static List<Button> buttons;
   private static Map<String, String> icons;
@@ -82,12 +87,17 @@ public final class RadialCustom {
     return icons.get(id);
   }
 
-  public static synchronized void setIcon(String id, String fileName) {
+  /**
+   * Sets the override of a built-in button: a file name, or a {@code pack:}
+   * value for one of the server pack's own pictures. Null restores the pack's
+   * icon for that button.
+   */
+  public static synchronized void setIcon(String id, String value) {
     ensureLoaded();
-    if (fileName == null || fileName.isBlank()) {
+    if (value == null || value.isBlank()) {
       icons.remove(id);
     } else {
-      icons.put(id, fileName);
+      icons.put(id, value);
     }
     write();
   }
@@ -123,7 +133,8 @@ public final class RadialCustom {
         String label = row.has("label") ? row.get("label").getAsString() : id;
         boolean teleport = row.has("teleport") && row.get("teleport").getAsBoolean();
         String icon = row.has("icon") ? row.get("icon").getAsString() : null;
-        buttons.add(new Button(id, label, command, teleport, icon));
+        String packIcon = row.has("packIcon") ? row.get("packIcon").getAsString() : null;
+        buttons.add(new Button(id, label, command, teleport, icon, packIcon));
       }
     } catch (Throwable t) {
       DebugLog.warn("[radial] custom buttons unreadable, starting empty", t);
@@ -149,6 +160,9 @@ public final class RadialCustom {
         row.addProperty("teleport", b.teleport());
         if (b.icon() != null && !b.icon().isBlank()) {
           row.addProperty("icon", b.icon());
+        }
+        if (b.packIcon() != null && !b.packIcon().isBlank()) {
+          row.addProperty("packIcon", b.packIcon());
         }
         array.add(row);
       }

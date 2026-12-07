@@ -127,6 +127,38 @@ public final class ServerPackIcons {
     }
   }
 
+  /**
+   * Every PNG of the loaded packs under {@code assets/minecraft/<dir>}, as
+   * pack paths ("textures/custom/ui/..."). The list is read from the packs at
+   * runtime, so it follows whatever version the server currently ships.
+   */
+  public static java.util.List<String> list(String dir) {
+    Minecraft mc = Minecraft.getInstance();
+    if (mc == null || dir == null || dir.isBlank()) {
+      return java.util.List.of();
+    }
+    java.util.List<String> out = new java.util.ArrayList<>();
+    try {
+      var filter = (java.util.function.Predicate<Identifier>)
+          id -> id.getPath().toLowerCase(java.util.Locale.ROOT).endsWith(".png");
+      var found = mc.getResourceManager().listResources(dir, filter);
+      if (found.isEmpty()) {
+        // Some versions want the directory with a trailing slash.
+        found = mc.getResourceManager().listResources(dir.endsWith("/") ? dir : dir + "/",
+            filter);
+      }
+      for (Identifier id : found.keySet()) {
+        if ("minecraft".equals(id.getNamespace())) {
+          out.add(id.getPath());
+        }
+      }
+    } catch (Throwable t) {
+      DebugLog.warn("[radial] pack listing failed for '{}'", dir, t);
+    }
+    java.util.Collections.sort(out);
+    return out;
+  }
+
   public static void clearCache() {
     CACHE.clear();
   }

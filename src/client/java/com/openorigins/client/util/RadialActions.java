@@ -65,13 +65,20 @@ public final class RadialActions {
     List<Action> out = new ArrayList<>(BUILT_IN.size() + 4);
     for (Action base : BUILT_IN) {
       String icon = RadialCustom.iconOf(base.id());
-      out.add(icon == null ? base : new Action(base.id(), base.labelKey(), base.label(),
-          base.command(), base.isTeleport(), base.packPath(), icon, base.yOff(), base.rgb(),
-          base.tile(), base.overlayPath(), false));
+      if (icon == null) {
+        out.add(base);
+        continue;
+      }
+      // An override is either one of the pack's own pictures ("pack:...") or a
+      // file from the player's icon folder.
+      String pack = RadialPackIcons.packPath(icon);
+      out.add(new Action(base.id(), base.labelKey(), base.label(), base.command(),
+          base.isTeleport(), pack != null ? pack : base.packPath(), pack != null ? null : icon,
+          base.yOff(), base.rgb(), base.tile(), base.overlayPath(), false));
     }
     for (RadialCustom.Button custom : RadialCustom.buttons()) {
       out.add(new Action(custom.id(), null, custom.label(), custom.command(), custom.teleport(),
-          null, custom.icon(), 0, colorOf(custom.id()), null, null, true));
+          custom.packIcon(), custom.icon(), 0, colorOf(custom.id()), null, null, true));
     }
     return out;
   }
