@@ -26,6 +26,14 @@ public final class RadialLayout {
       new Item("realm_tp", 0.0),
       new Item("spawn", 180.0));
 
+  /**
+   * Bumped when the built-in catalog changes shape (the balloons are gone).
+   * A layout written by an older version is replaced by the default ring, so
+   * every player sees the same menu after the update and adds what they want
+   * from the catalog themselves.
+   */
+  private static final int VERSION = 2;
+
   private static List<Item> items;
 
   public static synchronized List<Item> items() {
@@ -68,6 +76,13 @@ public final class RadialLayout {
     try {
       String text = Files.readString(path, StandardCharsets.UTF_8);
       JsonObject root = JsonParser.parseString(text).getAsJsonObject();
+      int version = root.has("version") ? root.get("version").getAsInt() : 1;
+      if (version != VERSION) {
+        DebugLog.info("[radial] layout from version {} replaced by the defaults", version);
+        items.addAll(DEFAULTS);
+        write();
+        return;
+      }
       JsonArray array = root.has("items") ? root.getAsJsonArray("items") : new JsonArray();
       for (var element : array) {
         JsonObject row = element.getAsJsonObject();
@@ -95,6 +110,7 @@ public final class RadialLayout {
         array.add(row);
       }
       JsonObject root = new JsonObject();
+      root.addProperty("version", VERSION);
       root.add("items", array);
       Path path = file();
       Files.createDirectories(path.getParent());
