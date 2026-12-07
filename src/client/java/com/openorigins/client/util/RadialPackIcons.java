@@ -1,8 +1,14 @@
 package com.openorigins.client.util;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 
@@ -199,6 +205,91 @@ public final class RadialPackIcons {
     VersionCompat.blitFull(graphics, li.textureId(), x + (box - dw) / 2,
         y + (box - dh) / 2, 0.0F, 0.0F, dw, dh, li.width(), li.height(), li.width(),
         li.height());
+  }
+
+  /**
+   * Pictures the player marked useless in the picker. They stay in the pack
+   * (nothing is deleted), they are just left out of the grid, and the list
+   * survives restarts in {@code config/openorigins_radial_hidden_icons.json}.
+   */
+  private static final LinkedHashSet<String> HIDDEN = new LinkedHashSet<>();
+  private static boolean hiddenLoaded;
+
+  public static synchronized boolean isHidden(String path) {
+    ensureHidden();
+    return path != null && HIDDEN.contains(path);
+  }
+
+  public static synchronized int hiddenCount() {
+    ensureHidden();
+    return HIDDEN.size();
+  }
+
+  public static synchronized List<String> hiddenPaths() {
+    ensureHidden();
+    return List.copyOf(HIDDEN);
+  }
+
+  /** Hides a picture, or brings it back when it was hidden. Returns the new state. */
+  public static synchronized boolean toggleHidden(String path) {
+    ensureHidden();
+    if (path == null || path.isBlank()) {
+      return false;
+    }
+    boolean hidden;
+    if (HIDDEN.remove(path)) {
+      hidden = false;
+    } else {
+      HIDDEN.add(path);
+      hidden = true;
+    }
+    writeHidden();
+    return hidden;
+  }
+
+  private static void ensureHidden() {
+    if (hiddenLoaded) {
+      return;
+    }
+    hiddenLoaded = true;
+    Path path = hiddenFile();
+    if (!Files.isRegularFile(path)) {
+      return;
+    }
+    try {
+      JsonElement root = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8));
+      if (!root.isJsonArray()) {
+        return;
+      }
+      for (JsonElement element : root.getAsJsonArray()) {
+        if (element.isJsonPrimitive()) {
+          HIDDEN.add(element.getAsString());
+        }
+      }
+      DebugLog.info("[radial] {} hidden pack icons", HIDDEN.size());
+    } catch (Throwable t) {
+      DebugLog.warn("[radial] hidden pack icon list unreadable, starting empty", t);
+      HIDDEN.clear();
+    }
+  }
+
+  private static void writeHidden() {
+    try {
+      JsonArray array = new JsonArray();
+      for (String path : HIDDEN) {
+        array.add(path);
+      }
+      Path path = hiddenFile();
+      Files.createDirectories(path.getParent());
+      Files.writeString(path, array.toString(), StandardCharsets.UTF_8);
+    } catch (Throwable t) {
+      DebugLog.warn("[radial] hidden pack icon list save failed", t);
+    }
+  }
+
+  private static Path hiddenFile() {
+    return net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()
+        .resolve("openorigins_radial_hidden_icons.json");
   }
 
   /** Readable row label: file name without extension, underscores to spaces. */

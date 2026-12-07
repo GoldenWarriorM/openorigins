@@ -2,6 +2,7 @@ package com.openorigins.client.screen;
 
 import com.openorigins.client.util.RadialPackIcons;
 import com.openorigins.client.util.VersionCompat;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -25,6 +26,8 @@ public final class RadialPackIconScreen extends Screen {
   private final Consumer<String> sink;
 
   private List<RadialPackIcons.Section> sections = List.of();
+  private final List<Button> tabs = new ArrayList<>();
+  private Button hiddenButton;
   private int sectionIndex;
   private int scroll;
   private int cols = 1;
@@ -32,6 +35,8 @@ public final class RadialPackIconScreen extends Screen {
   private int gridTop;
   private int gridBottom;
   private int shownRows;
+  /** True while the grid lists the pictures the player marked useless. */
+  private boolean hiddenOnly;
 
   public RadialPackIconScreen(String subtitle, String current, Consumer<String> sink) {
     super(Component.translatable("menu.openorigins.icon_picker.pack_title"));
@@ -56,35 +61,83 @@ public final class RadialPackIconScreen extends Screen {
     int tabW = Math.min(160, (this.width - 40 - (tabs - 1) * 6) / tabs);
     int totalW = tabW * tabs + (tabs - 1) * 6;
     int tx = this.width / 2 - totalW / 2;
+    this.tabs.clear();
     for (int i = 0; i < tabs; i++) {
       final int index = i;
-      Component label;
-      if (this.sections.isEmpty()) {
-        label = Component.translatable("menu.openorigins.icon_picker.pack_title");
-      } else {
-        RadialPackIcons.Section section = this.sections.get(i);
-        label = Component.translatable(section.titleKey())
-            .append(Component.literal(" " + section.paths().size()));
-      }
-      this.addRenderableWidget(Button.builder(label, b -> this.showSection(index))
-          .bounds(tx + i * (tabW + 6), 48, tabW, 20).build());
+      Button tab = Button.builder(this.tabLabel(i), b -> this.showSection(index))
+          .bounds(tx + i * (tabW + 6), 48, tabW, 20).build();
+      this.tabs.add(tab);
+      this.addRenderableWidget(tab);
     }
 
     this.addRenderableWidget(Button.builder(
         Component.translatable("menu.openorigins.icon_picker.done"), b -> this.back())
         .bounds(this.width / 2 - 60, this.height - 38, 120, 20).build());
+    this.hiddenButton = this.addRenderableWidget(Button.builder(this.hiddenLabel(),
+            b -> this.toggleHiddenView())
+        .bounds(this.width / 2 + 66, this.height - 38, 120, 20).build());
+  }
+
+  private Component tabLabel(int index) {
+    if (index < 0 || index >= this.sections.size()) {
+      return Component.translatable("menu.openorigins.icon_picker.pack_title");
+    }
+    RadialPackIcons.Section section = this.sections.get(index);
+    return Component.translatable(section.titleKey())
+        .append(Component.literal(" " + this.visible(section.paths()).size()));
+  }
+
+  private Component hiddenLabel() {
+    Component base = Component.translatable(this.hiddenOnly
+        ? "menu.openorigins.icon_picker.pack_show_all"
+        : "menu.openorigins.icon_picker.pack_hidden");
+    return Component.literal(base.getString() + " " + RadialPackIcons.hiddenCount());
+  }
+
+  private void toggleHiddenView() {
+    this.hiddenOnly = !this.hiddenOnly;
+    this.scroll = 0;
+    this.refreshLabels();
+  }
+
+  /** Counts and the Hidden button follow the marks without reopening the screen. */
+  private void refreshLabels() {
+    for (int i = 0; i < this.tabs.size(); i++) {
+      this.tabs.get(i).setMessage(this.tabLabel(i));
+    }
+    if (this.hiddenButton != null) {
+      this.hiddenButton.setMessage(this.hiddenLabel());
+    }
   }
 
   private void showSection(int index) {
+    this.hiddenOnly = false;
     this.sectionIndex = index;
     this.scroll = 0;
+    this.refreshLabels();
+  }
+
+  private List<String> visible(List<String> all) {
+    if (RadialPackIcons.hiddenCount() == 0) {
+      return all;
+    }
+    List<String> out = new ArrayList<>(all.size());
+    for (String path : all) {
+      if (!RadialPackIcons.isHidden(path)) {
+        out.add(path);
+      }
+    }
+    return out;
   }
 
   private List<String> paths() {
+    if (this.hiddenOnly) {
+      return RadialPackIcons.hiddenPaths();
+    }
     if (this.sectionIndex < 0 || this.sectionIndex >= this.sections.size()) {
       return List.of();
     }
-    return this.sections.get(this.sectionIndex).paths();
+    return this.visible(this.sections.get(this.sectionIndex).paths());
   }
 
   private int maxScroll() {
@@ -109,14 +162,21 @@ public final class RadialPackIconScreen extends Screen {
   @Override
   public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event,
       boolean doubleClick) {
-    if (event.button() == VersionCompat.mouseLeft()) {
-      int index = this.cellAt(event.x(), event.y());
-      if (index >= 0) {
-        List<String> paths = this.paths();
-        if (index < paths.size()) {
-          this.sink.accept(RadialPackIcons.packValue(paths.get(index)));
-          return true;
-        }
+    int index = this.cellAt(event.x(), event.y());
+    List<String> paths = this.paths();
+    if (index >= 0 && index < paths.size()) {
+      String path = paths.get(index);
+      if (event.button() == VersionCompat.mouseLeft()) {
+        this.sink.accept(RadialPackIcons.packValue(path));
+        return true;
+      }
+      // Right-click marks a useless picture: it leaves the grid for good and
+      // can be brought back from the Hidden view.
+      if (event.button() == VersionCompat.mouseRight()) {
+        RadialPackIcons.toggleHidden(path);
+        this.scroll = Math.max(0, Math.min(this.maxScroll(), this.scroll));
+        this.refreshLabels();
+        return true;
       }
     }
     return super.mouseClicked(event, doubleClick);
@@ -158,6 +218,13 @@ public final class RadialPackIconScreen extends Screen {
       return;
     }
     List<String> paths = this.paths();
+    if (paths.isEmpty()) {
+      Component empty = Component.translatable(
+          "menu.openorigins.icon_picker.pack_empty");
+      graphics.text(this.font, empty, this.width / 2 - this.font.width(empty) / 2,
+          this.height / 2, 0xFFAAAAAA);
+      return;
+    }
     int hovered = this.cellAt(mouseX, mouseY);
     for (int row = 0; row < this.shownRows; row++) {
       for (int col = 0; col < this.cols; col++) {
@@ -183,6 +250,8 @@ public final class RadialPackIconScreen extends Screen {
             y + (CELL - ICON) / 2, ICON);
       }
     }
+    Component hint = Component.translatable("menu.openorigins.icon_picker.pack_hide_hint");
+    graphics.text(this.font, hint, 12, this.height - 34, 0xFF808080);
     if (this.maxScroll() > 0) {
       Component more = Component.literal((this.scroll + this.shownRows) + "/" + this.rowCount());
       graphics.text(this.font, more, this.width - 12 - this.font.width(more),
