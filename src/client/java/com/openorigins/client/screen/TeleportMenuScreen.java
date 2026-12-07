@@ -139,6 +139,12 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
   private int page;
   private int pages = 1;
   private boolean draggingScrollbar;
+  /** Swipe state: a left-button drag across the homes grid flips whole pages. */
+  private boolean swipingHomes;
+  private double swipeStartX;
+  private int swipeStartPage;
+  private boolean swipeMoved;
+  private net.minecraft.client.gui.components.AbstractWidget swipeTarget;
   /** Home cells with their column, so scrolling only moves their x. */
   private final java.util.List<PlacedCell> homeCells = new java.util.ArrayList<>();
 
@@ -271,6 +277,10 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     // Release can be missed on some inputs; the button state is the truth.
     if (this.draggingScrollbar && !this.leftDown()) {
       this.draggingScrollbar = false;
+    }
+    if (this.swipingHomes && !this.leftDown()) {
+      this.swipingHomes = false;
+      this.swipeTarget = null;
     }
     // The panel stays open while the press waits: the bottom line tells the
     // player what is happening, and closing happens only once it is sent.
@@ -520,6 +530,39 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     double rel = (mx - this.panelX - tw / 2.0) / travel;
     rel = Math.max(0.0, Math.min(1.0, rel));
     this.setPage((int) Math.round(rel * (this.pages - 1)));
+  }
+
+  /** Grid body of the homes panel, scrollbar and its margin excluded. */
+  private boolean overHomeGrid(double mx, double my) {
+    return this.overHomePanel(mx, my) && my <= this.scrollbarY() - 2;
+  }
+
+  /** Topmost widget under the cursor: a swipe remembers what it started on. */
+  private net.minecraft.client.gui.components.AbstractWidget widgetAt(double mx, double my) {
+    var children = this.children();
+    for (int i = children.size() - 1; i >= 0; i--) {
+      if (children.get(i) instanceof net.minecraft.client.gui.components.AbstractWidget w
+          && w.visible && w.isMouseOver(mx, my)) {
+        return w;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Swipe math: every third of the visible window is one page, so a short drag
+   * already turns the page and a long one turns several.
+   */
+  private void swipeHomes(double mx) {
+    if (this.pages <= 1) {
+      return;
+    }
+    int step = Math.max(24, this.panelViewW / 3);
+    int steps = (int) ((mx - this.swipeStartX) / step);
+    if (steps != 0) {
+      this.swipeMoved = true;
+    }
+    this.setPage(this.swipeStartPage - steps);
   }
 
   /** True while the cursor is over the homes panel window. */
@@ -783,6 +826,17 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
           this.page + 1, this.pages, this.scrollbarY(), this.panelViewW);
       return true;
     }
+    if (event.button() == 0 && this.overHomeGrid(event.x(), event.y())) {
+      // Taken over on purpose: a drag must turn pages instead of teleporting the
+      // cell it started on, so the press is kept here and replayed on release
+      // only when the pointer barely moved.
+      this.swipingHomes = true;
+      this.swipeStartX = event.x();
+      this.swipeStartPage = this.page;
+      this.swipeMoved = false;
+      this.swipeTarget = this.widgetAt(event.x(), event.y());
+      return true;
+    }
     if (event.button() == 0) {
       Entry entry = this.entryAt(event.x(), event.y());
       if (entry != null) {
@@ -806,6 +860,10 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
       this.scrollToThumb(event.x());
       return true;
     }
+    if (this.swipingHomes) {
+      this.swipeHomes(event.x());
+      return true;
+    }
     return super.mouseDragged(event, dragX, dragY);
   }
 
@@ -823,6 +881,14 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
         this.draggingScrollbar = false;
       }
     }
+    if (this.swipingHomes) {
+      if (this.leftDown()) {
+        this.swipeHomes(mx);
+      } else {
+        this.swipingHomes = false;
+        this.swipeTarget = null;
+      }
+    }
     super.mouseMoved(mx, my);
   }
 
@@ -833,6 +899,16 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
 
   @Override
   public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+    if (this.swipingHomes) {
+      boolean moved = this.swipeMoved;
+      net.minecraft.client.gui.components.AbstractWidget target = this.swipeTarget;
+      this.swipingHomes = false;
+      this.swipeTarget = null;
+      if (!moved && target != null) {
+        target.mouseClicked(event, false);
+      }
+      return true;
+    }
     this.draggingScrollbar = false;
     return super.mouseReleased(event);
   }
