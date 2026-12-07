@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -28,7 +29,10 @@ public final class RadialPackIconScreen extends Screen {
   private final Consumer<String> sink;
 
   private List<RadialPackIcons.Section> sections = List.of();
+  private EditBox searchBox;
   private Button uselessButton;
+  /** Lower-cased search text; pictures match by file name and folder. */
+  private String query = "";
   private int sectionIndex;
   private int page;
   /** Marked pictures stay out of the grid until the toggle asks for them. */
@@ -51,7 +55,7 @@ public final class RadialPackIconScreen extends Screen {
     this.sections = RadialPackIcons.sections();
     this.sectionIndex = Math.min(this.sectionIndex, Math.max(0, this.sections.size() - 1));
     this.page = 0;
-    this.gridTop = 78;
+    this.gridTop = 98;
     this.gridBottom = this.height - 46;
     this.cols = Math.max(4, (this.width - 60) / (CELL + GAP));
     this.gridX = this.width / 2 - this.cols * (CELL + GAP) / 2;
@@ -67,6 +71,16 @@ public final class RadialPackIconScreen extends Screen {
       this.addRenderableWidget(Button.builder(this.tabLabel(i), b -> this.showSection(index))
           .bounds(tx + i * (tabW + 6), 48, tabW, 20).build());
     }
+
+    this.searchBox = new EditBox(this.font, this.width / 2 - 110, 72, 220, 18,
+        Component.translatable("menu.openorigins.icon_picker.pack_search"));
+    this.searchBox.setMaxLength(48);
+    this.searchBox.setValue(this.query);
+    this.searchBox.setResponder(text -> {
+      this.query = text == null ? "" : text.strip().toLowerCase(java.util.Locale.ROOT);
+      this.page = 0;
+    });
+    this.addRenderableWidget(this.searchBox);
 
     int row = this.height - 38;
     int left = this.width / 2 - 164;
@@ -125,16 +139,26 @@ public final class RadialPackIconScreen extends Screen {
       return List.of();
     }
     List<String> all = this.sections.get(this.sectionIndex).paths();
-    if (this.showMarked || RadialPackIcons.markedCount() == 0) {
-      return all;
-    }
     List<String> useful = new java.util.ArrayList<>(all.size());
     for (String path : all) {
-      if (!RadialPackIcons.isMarked(path)) {
-        useful.add(path);
+      if (!this.showMarked && RadialPackIcons.isMarked(path)) {
+        continue;
       }
+      if (!this.matches(path)) {
+        continue;
+      }
+      useful.add(path);
     }
     return useful;
+  }
+
+  /** Names are the file names in the pack: "crate key" finds crate_key.png. */
+  private boolean matches(String path) {
+    if (this.query.isEmpty()) {
+      return true;
+    }
+    return path.toLowerCase(java.util.Locale.ROOT).contains(this.query)
+        || RadialPackIcons.label(path).toLowerCase(java.util.Locale.ROOT).contains(this.query);
   }
 
   private int rowCount() {
@@ -202,7 +226,9 @@ public final class RadialPackIconScreen extends Screen {
     }
     List<String> paths = this.paths();
     if (paths.isEmpty()) {
-      Component empty = Component.translatable("menu.openorigins.icon_picker.pack_empty");
+      Component empty = Component.translatable(this.query.isEmpty()
+          ? "menu.openorigins.icon_picker.pack_empty"
+          : "menu.openorigins.icon_picker.pack_no_matches");
       graphics.text(this.font, empty, this.width / 2 - this.font.width(empty) / 2,
           this.height / 2, 0xFFAAAAAA);
       return;
