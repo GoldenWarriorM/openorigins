@@ -537,6 +537,19 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     return this.overHomePanel(mx, my) && my <= this.scrollbarY() - 2;
   }
 
+  /**
+   * True when the cursor is on one of the panel's own cells. The cells carry
+   * their own bounds, so this hits even when the panel rect maths is off.
+   */
+  private boolean overHomesCell(double mx, double my) {
+    for (PlacedCell p : this.homeCells) {
+      if (p.widget().visible && p.widget().isMouseOver(mx, my)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /** Topmost widget under the cursor: a swipe remembers what it started on. */
   private net.minecraft.client.gui.components.AbstractWidget widgetAt(double mx, double my) {
     var children = this.children();
@@ -557,12 +570,16 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     if (this.pages <= 1) {
       return;
     }
-    int step = Math.max(24, this.panelViewW / 3);
-    int steps = (int) ((mx - this.swipeStartX) / step);
+    int steps = (int) ((mx - this.swipeStartX) / this.swipeStep());
     if (steps != 0) {
       this.swipeMoved = true;
     }
     this.setPage(this.swipeStartPage - steps);
+  }
+
+  /** Horizontal travel that turns one page: short enough for a flick. */
+  private int swipeStep() {
+    return Math.max(20, this.panelViewW / 3);
   }
 
   /** True while the cursor is over the homes panel window. */
@@ -818,7 +835,8 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
         return true;
       }
     }
-    if (event.button() == 0 && this.overScrollbar(event.x(), event.y())) {
+    if (event.button() == com.openorigins.client.util.VersionCompat.mouseLeft()
+        && this.overScrollbar(event.x(), event.y())) {
       this.draggingScrollbar = true;
       this.scrollToThumb(event.x());
       com.openorigins.client.util.DebugLog.info(
@@ -826,7 +844,10 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
           this.page + 1, this.pages, this.scrollbarY(), this.panelViewW);
       return true;
     }
-    if (event.button() == 0 && this.overHomeGrid(event.x(), event.y())) {
+    int left = com.openorigins.client.util.VersionCompat.mouseLeft();
+    boolean overGrid = event.button() == left && this.overHomeGrid(event.x(), event.y());
+    boolean overCell = event.button() == left && this.overHomesCell(event.x(), event.y());
+    if (overGrid || overCell) {
       // Taken over on purpose: a drag must turn pages instead of teleporting the
       // cell it started on, so the press is kept here and replayed on release
       // only when the pointer barely moved.
@@ -835,9 +856,13 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
       this.swipeStartPage = this.page;
       this.swipeMoved = false;
       this.swipeTarget = this.widgetAt(event.x(), event.y());
+      com.openorigins.client.util.DebugLog.info(
+          "[homes] swipe press x={} grid={} cell={} page={}/{} panel=({},{}) viewW={} bar={}",
+          (int) event.x(), overGrid, overCell, this.page + 1, this.pages, this.panelX,
+          this.panelY, this.panelViewW, this.scrollbarY());
       return true;
     }
-    if (event.button() == 0) {
+    if (event.button() == left) {
       Entry entry = this.entryAt(event.x(), event.y());
       if (entry != null) {
         boolean over = this.overWidget(event.x(), event.y());
@@ -900,10 +925,18 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
   @Override
   public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
     if (this.swipingHomes) {
-      boolean moved = this.swipeMoved;
+      // Apply the release position too: a fast flick can end between two move
+      // events, and some setups never deliver mouseDragged at all.
+      this.swipeHomes(event.x());
+      double travel = Math.abs(event.x() - this.swipeStartX);
+      boolean moved = this.swipeMoved || travel > 8.0;
       net.minecraft.client.gui.components.AbstractWidget target = this.swipeTarget;
+      int endPage = this.page;
       this.swipingHomes = false;
       this.swipeTarget = null;
+      com.openorigins.client.util.DebugLog.info(
+          "[homes] swipe release x={} travel={} page={}/{}", (int) event.x(),
+          (int) travel, endPage + 1, this.pages);
       if (!moved && target != null) {
         target.mouseClicked(event, false);
       }

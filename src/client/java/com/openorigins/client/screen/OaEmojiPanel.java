@@ -128,7 +128,8 @@ public class OaEmojiPanel implements Renderable, GuiEventListener, NarratableEnt
 
   @Override
   public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-    if (event.button() != 0 && event.button() != 1) return false;
+    if (event.button() != com.openorigins.client.util.VersionCompat.mouseLeft()
+        && event.button() != com.openorigins.client.util.VersionCompat.mouseRight()) return false;
     refresh();
     double mx = event.x();
     double my = event.y();
