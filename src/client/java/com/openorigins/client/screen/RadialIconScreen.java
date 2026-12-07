@@ -71,6 +71,7 @@ public final class RadialIconScreen extends Screen {
   private int shownRows;
 
   private EditBox searchBox;
+  private int searchW = 360;
   private Button browseButton;
   private Button folderButton;
   private Button uselessButton;
@@ -130,8 +131,10 @@ public final class RadialIconScreen extends Screen {
     this.tabY = this.panelY + 8;
 
     this.layoutTabs();
-    // Search sits inset in its own shaded row, the way the settings screen does it.
-    this.searchBox = new EditBox(this.font, this.panelX + 14, this.panelY + 32, 260, 18,
+    // Search sits centred in its own shaded row, the way the settings screen does it.
+    this.searchW = Math.min(360, this.panelW - 40);
+    this.searchBox = new EditBox(this.font, this.width / 2 - this.searchW / 2,
+        this.panelY + 31, this.searchW, 18,
         Component.translatable("menu.openorigins.icon_picker.pack_search"));
     this.searchBox.setMaxLength(48);
     this.searchBox.setValue(this.query);
@@ -425,7 +428,7 @@ public final class RadialIconScreen extends Screen {
     graphics.fill(right - 1, this.panelY, right, bottom, HAIRLINE);
     graphics.fill(this.panelX + 8, this.tabY + TAB_H + 4, right - 8, this.tabY + TAB_H + 5,
         HAIRLINE);
-    graphics.fill(this.panelX + 8, this.panelY + 30, right - 8, this.panelY + 55,
+    graphics.fill(this.panelX + 8, this.panelY + 29, right - 8, this.panelY + 51,
         0x40000000);
   }
 
@@ -501,14 +504,19 @@ public final class RadialIconScreen extends Screen {
         String value = cell.pack() != null ? RadialPackIcons.packValue(cell.pack())
             : cell.file();
         boolean selected = value == null ? current == null : value.equals(current);
+        // Frame and picture share one 28 px box centred on the 30 px cell,
+        // otherwise the artwork sits 2 px off against its own highlight.
+        int fx = x;
+        int fy = y;
+        int fs = CELL - 2;
         if (index == hovered) {
-          graphics.fill(x - 2, y - 2, x + CELL - 2, y + CELL - 2, 0x30FFFFFF);
+          graphics.fill(fx, fy, fx + fs, fy + fs, 0x30FFFFFF);
         }
         if (selected) {
-          graphics.fill(x - 2, y - 2, x + CELL - 2, y - 1, ACCENT);
-          graphics.fill(x - 2, y + CELL - 3, x + CELL - 2, y + CELL - 2, ACCENT);
-          graphics.fill(x - 2, y - 2, x - 1, y + CELL - 2, ACCENT);
-          graphics.fill(x + CELL - 3, y - 2, x + CELL - 2, y + CELL - 2, ACCENT);
+          graphics.fill(fx, fy, fx + fs, fy + 1, ACCENT);
+          graphics.fill(fx, fy + fs - 1, fx + fs, fy + fs, ACCENT);
+          graphics.fill(fx, fy, fx + 1, fy + fs, ACCENT);
+          graphics.fill(fx + fs - 1, fy, fx + fs, fy + fs, ACCENT);
         }
         if (cell.pack() != null) {
           RadialPackIcons.drawFitted(graphics, cell.pack(), x + (CELL - ICON) / 2,
