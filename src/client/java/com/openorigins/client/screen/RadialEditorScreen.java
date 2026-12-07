@@ -38,6 +38,10 @@ public final class RadialEditorScreen extends Screen {
   private final List<RadialLayout.Item> items = new ArrayList<>();
   private CatalogList catalog;
   private int dragging = -1;
+  /** Press bookkeeping: a release that barely moved counts as a click. */
+  private String pressedId;
+  private double pressX;
+  private double pressY;
   /** True while the empty ring is being spun to rotate the whole menu. */
   private boolean rotating;
   private double rotateLast;
@@ -361,6 +365,28 @@ public final class RadialEditorScreen extends Screen {
     return best;
   }
 
+  /**
+   * Left-click an icon on the ring: edit it right away — the custom button form
+   * for a player-made button, the icon picker for a built-in one.
+   */
+  private void openEditor(String id) {
+    if (this.minecraft == null) {
+      return;
+    }
+    RadialActions.Action action = RadialActions.byId(id);
+    if (action == null) {
+      return;
+    }
+    if (action.custom()) {
+      RadialCustom.Button button = RadialCustom.find(id);
+      if (button != null) {
+        this.minecraft.gui.setScreen(new RadialCustomScreen(button));
+      }
+      return;
+    }
+    this.minecraft.gui.setScreen(new RadialIconScreen(id));
+  }
+
   private void add(RadialActions.Action action) {
     this.items.add(new RadialLayout.Item(action.id(), 0.0));
     int index = this.items.size() - 1;
@@ -383,7 +409,12 @@ public final class RadialEditorScreen extends Screen {
         return true;
       }
       if (event.button() == VersionCompat.mouseLeft()) {
+        // Kept as a drag until release: a press that barely moves is a click on
+        // the button, and that opens its editor.
         this.dragging = hit;
+        this.pressedId = this.items.get(hit).id();
+        this.pressX = event.x();
+        this.pressY = event.y();
         return true;
       }
     }
@@ -420,7 +451,15 @@ public final class RadialEditorScreen extends Screen {
   @Override
   public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
     if (this.dragging >= 0) {
+      double dx = event.x() - this.pressX;
+      double dy = event.y() - this.pressY;
+      boolean click = dx * dx + dy * dy <= 16.0;
+      String id = this.pressedId;
+      this.pressedId = null;
       this.dropItem();
+      if (click && id != null) {
+        this.openEditor(id);
+      }
       return true;
     }
     if (this.rotating) {
@@ -500,14 +539,17 @@ public final class RadialEditorScreen extends Screen {
 
     // The hints sit in the bottom-right corner, clear of the icons.
     Component hint1 = Component.translatable("menu.openorigins.radial_editor.hint_drag");
-    Component hint2 = Component.translatable("menu.openorigins.radial_editor.hint_remove");
-    Component hint3 = Component.translatable("menu.openorigins.radial_editor.hint_rotate");
-    int hintY = this.height - 40;
+    Component hint2 = Component.translatable("menu.openorigins.radial_editor.hint_edit");
+    Component hint3 = Component.translatable("menu.openorigins.radial_editor.hint_remove");
+    Component hint4 = Component.translatable("menu.openorigins.radial_editor.hint_rotate");
+    int hintY = this.height - 52;
     graphics.text(mc.font, hint1, this.width - 8 - mc.font.width(hint1), hintY,
         0xFFBFC6D2);
     graphics.text(mc.font, hint2, this.width - 8 - mc.font.width(hint2), hintY + 12,
         0xFFBFC6D2);
     graphics.text(mc.font, hint3, this.width - 8 - mc.font.width(hint3), hintY + 24,
+        0xFFBFC6D2);
+    graphics.text(mc.font, hint4, this.width - 8 - mc.font.width(hint4), hintY + 36,
         0xFFBFC6D2);
 
     Component header = Component.translatable("menu.openorigins.radial_editor.catalog");
