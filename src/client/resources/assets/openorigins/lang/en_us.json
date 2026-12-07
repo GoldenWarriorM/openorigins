@@ -93,7 +93,6 @@
   "menu.openorigins.icon_picker.pack_no_matches": "No picture matches the search",
   "menu.openorigins.icon_picker.pack_show_useless": "Show useless",
   "menu.openorigins.icon_picker.pack_hide_useless": "Hide useless",
-  "menu.openorigins.icon_picker.hint": "Square PNGs from config/openorigins/radial_icons",
   "menu.openorigins.custom.title": "Custom button",
   "menu.openorigins.custom.name": "Name",
   "menu.openorigins.custom.command": "Command",

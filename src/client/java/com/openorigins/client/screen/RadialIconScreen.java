@@ -145,7 +145,8 @@ public final class RadialIconScreen extends Screen {
     this.addRenderableWidget(this.searchBox);
 
     this.gridTop = this.panelY + 62;
-    this.gridBottom = this.panelY + this.panelH - 8;
+    // Leave the library line its own strip along the panel's bottom edge.
+    this.gridBottom = this.panelY + this.panelH - 24;
     this.gridTop = Math.min(this.gridTop, this.gridBottom - CELL);
     this.cols = Math.max(4, (this.panelW - 24) / (CELL + GAP));
     this.gridX = this.width / 2 - this.cols * (CELL + GAP) / 2;
@@ -464,11 +465,46 @@ public final class RadialIconScreen extends Screen {
     Component pageText = Component.literal((this.page + 1) + "/" + this.pageCount());
     graphics.text(this.font, pageText, this.width - 12 - this.font.width(pageText),
         this.height - 34, TEXT_DIM);
-    if (this.isMine() && this.query.isEmpty()) {
-      Component hint = Component.translatable("menu.openorigins.icon_picker.hint");
-      graphics.text(this.font, hint, this.panelX + 8, this.panelY + this.panelH - 14,
-          0xFF777777);
+
+    // Library line along the panel's lower edge: what is loaded where.
+    Component status = this.statusLine();
+    graphics.text(this.font, status, this.panelX + 8, this.panelY + this.panelH - 14,
+        0xFF777777);
+  }
+
+  /** One line describing the library behind the tabs, and the current tab's count. */
+  private Component statusLine() {
+    StringBuilder out = new StringBuilder();
+    if (this.isMine()) {
+      int own = this.tabs.isEmpty() ? 0 : this.tabs.get(0).cells().size();
+      if (this.canReset() && own > 0) {
+        own--;
+      }
+      out.append("Your PNGs ").append(own)
+          .append(" · config/openorigins/radial_icons");
+    } else {
+      out.append("Library ");
+      boolean first = true;
+      for (RadialPackIcons.Section section : RadialPackIcons.sections()) {
+        if (!first) {
+          out.append(" · ");
+        }
+        out.append(shortName(section.titleKey())).append(' ').append(section.paths().size());
+        first = false;
+      }
+      int marked = RadialPackIcons.markedCount();
+      if (marked > 0) {
+        out.append(" · ").append(marked).append(" useless");
+      }
     }
+    return Component.literal(out.toString());
+  }
+
+  /** "Pack: badges 163" reads as just "badges" in the status line. */
+  private String shortName(String titleKey) {
+    String text = Component.translatable(titleKey).getString();
+    int cut = text.lastIndexOf(": ");
+    return cut >= 0 ? text.substring(cut + 2) : text;
   }
 
   /** Settings-style tab strip: text, hairlines between, orange underline when picked. */
