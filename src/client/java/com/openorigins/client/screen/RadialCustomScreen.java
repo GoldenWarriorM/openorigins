@@ -66,8 +66,8 @@ public final class RadialCustomScreen extends Screen {
         : this.existing == null ? null : this.existing.packIcon();
 
     boolean deletable = this.existing != null;
-    // Title strip, five rows, hints, Save/Cancel and the optional Delete row.
-    this.panelH = 30 + ROW * 5 + 24 + BUTTON_H + 12 + (deletable ? 24 : 0);
+    // Title strip, five rows, one hint line, Save/Cancel and the optional Delete.
+    this.panelH = 30 + ROW * 5 + 16 + BUTTON_H + 12 + (deletable ? 24 : 0);
     this.panelX = (this.width - W) / 2;
     this.panelY = this.height / 2 - this.panelH / 2;
     this.contentY = this.panelY + 30;
@@ -104,7 +104,7 @@ public final class RadialCustomScreen extends Screen {
         Component.translatable("menu.openorigins.custom.browse"), b -> this.browse())
         .bounds(fieldX, this.contentY + ROW * 4 + 2, fieldW, BUTTON_H).build());
 
-    int buttonsY = this.contentY + ROW * 5 + 24;
+    int buttonsY = this.contentY + ROW * 5 + 16;
     int half = (W - PAD * 2 - 8) / 2;
     int left = this.panelX + PAD;
     this.addRenderableWidget(Button.builder(Component.translatable("menu.openorigins.custom.save"),
@@ -254,12 +254,9 @@ public final class RadialCustomScreen extends Screen {
       }
     }
 
-    int hintY = this.contentY + ROW * 5;
     int hintColor = 0xFFAAAAAA;
-    graphics.text(this.font, Component.translatable("menu.openorigins.custom.teleport_hint"),
-        labelX, hintY, hintColor);
     graphics.text(this.font, Component.translatable("menu.openorigins.custom.icon_hint"),
-        labelX, hintY + 11, hintColor);
+        labelX, this.contentY + ROW * 5, hintColor);
 
     if (this.existing != null) {
       Component label = Component.translatable("menu.openorigins.custom.delete");

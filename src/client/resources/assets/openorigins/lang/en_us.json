@@ -100,7 +100,6 @@
   "menu.openorigins.custom.icon_none": "No icon",
   "menu.openorigins.custom.icon_hint": "PNGs live in config/openorigins/radial_icons (leading / is optional)",
   "menu.openorigins.custom.teleport": "Use teleport cooldown: %s",
-  "menu.openorigins.custom.teleport_hint": "yes = queued like /spawn, no = sent at once like /ah",
   "menu.openorigins.custom.on": "yes",
   "menu.openorigins.custom.off": "no",
   "menu.openorigins.custom.choose": "Choose a picture…",
