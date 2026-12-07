@@ -1,5 +1,28 @@
 # Changelog
 
+## [2.1.0-beta1] — 2026-12-07
+
+> Beta: features marked *Experimental* are still being worked on. Expect bugs and crashes.
+
+Supports the new rank home slots, plus a transport menu you can arrange.
+
+## Added
+
+- **Radial menu editor**: move, spin, add, edit or remove ring buttons.
+- **Custom buttons**: any command, optional cooldown, your own picture.
+- **Icon picker**: your PNGs and the pack's icons, with search.
+- **Homes grid**: up to 21 slots, swipe or scroll to page.
+- **Gestures Compatibility**: gestures render as the player's own body.
+- **Social Menu Filter**: no emoji placeholders or NPC pseudo-players.
+- **Auto Completion Enhancements**: correct emoji, mention and word completion in chat.
+
+## Changed
+
+- **Ring buttons**: balloons are gone; old layouts reset to the default ring.
+- Auction House, Realm, Badges and Wardrobe are added from the catalog.
+- Pictureless ring icons draw as a square with the label under it.
+- **Radial fill** shows ON, HIDDEN, OFF in the other values' colours.
+
 ## [2.0.0-beta7] — 2026-11-19
 
 > Beta: features marked *Experimental* are still being worked on. Expect bugs and crashes.
