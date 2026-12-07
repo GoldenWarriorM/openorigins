@@ -119,7 +119,7 @@ public abstract class MenuClickMixin {
       return false;
     }
     for (net.minecraft.network.chat.Component line : lore.lines()) {
-      if (line.getString().contains("Left-click to")) {
+      if (com.openorigins.client.util.MenuLore.isClickHint(line.getString())) {
         return true;
       }
     }

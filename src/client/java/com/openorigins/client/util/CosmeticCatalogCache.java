@@ -244,7 +244,7 @@ public final class CosmeticCatalogCache {
       boolean catalog = false;
       for (Component line : lore.lines()) {
         String text = line.getString();
-        if (text.contains("Left-click to")) {
+        if (MenuLore.isClickHint(text)) {
           catalog = true;
           break;
         }
@@ -272,14 +272,7 @@ public final class CosmeticCatalogCache {
 
 
   private static boolean isActionLine(String s) {
-    String t = s.strip();
-    int i = 0;
-    while (i < t.length() && (t.charAt(i) <= 0x20 || t.charAt(i) > 0x2000)) {
-      i++;
-    }
-    t = t.substring(i);
-    return t.startsWith("Left-click") || t.startsWith("Right-click")
-        || t.startsWith("Shift-click") || t.startsWith("Middle-click");
+    return MenuLore.isClickHint(s);
   }
 
   /** Drops menu-action and blank lines, keeps the display content. */

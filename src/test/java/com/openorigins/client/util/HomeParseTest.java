@@ -1,7 +1,9 @@
 package com.openorigins.client.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -53,5 +55,24 @@ class HomeParseTest {
     assertNull(HomeParse.worldColor(List.of("Created: May 1")));
     assertNull(HomeParse.worldColor(List.of("World: Unknown")));
     assertNull(HomeParse.worldColor(List.of()));
+  }
+
+  @Test
+  void aRealmHomeIsNotAnOpenWorld() {
+    // The new lore names the player's realm; "Orange" used to leak in from a
+    // colour word inside the owner's name.
+    assertNull(HomeParse.worldColor(List.of("Created: December 07, 2026",
+        "World: GoldenWarriorM's Realm", "Position: 240, 66, 271")));
+    assertNull(HomeParse.worldColor(List.of("World: Orange Grove Realm")));
+    assertNull(HomeParse.worldColor(List.of("World: Redstone Realm")));
+  }
+
+  @Test
+  void clickHintsMatchBothServerFormats() {
+    assertTrue(com.openorigins.client.util.MenuLore.isClickHint("Left-click to teleport"));
+    assertTrue(com.openorigins.client.util.MenuLore.isClickHint("\uD83D\uDD4A - Left-Click to Teleport"));
+    assertTrue(com.openorigins.client.util.MenuLore.isClickHint("\uD83D\uDD4A - Right-Click to Delete"));
+    assertFalse(com.openorigins.client.util.MenuLore.isClickHint("Created: December 07, 2026"));
+    assertFalse(com.openorigins.client.util.MenuLore.isClickHint(null));
   }
 }

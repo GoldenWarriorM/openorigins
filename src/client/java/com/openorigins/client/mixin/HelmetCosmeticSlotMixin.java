@@ -210,16 +210,10 @@ public abstract class HelmetCosmeticSlotMixin {
         }
         cosmeticTip = new java.util.ArrayList<>();
         for (net.minecraft.network.chat.Component line : base) {
-          String s = line.getString().strip();
-          int i = 0;
-          while (i < s.length() && (s.charAt(i) <= 0x20 || s.charAt(i) > 0x2000)) {
-            i++;
-          }
-          String t = s.substring(i);
-          if (!t.isEmpty() && (t.startsWith("Left-click") || t.startsWith("Right-click")
-              || t.startsWith("Shift-click") || t.startsWith("Middle-click"))) {
+          if (com.openorigins.client.util.MenuLore.isClickHint(line.getString())) {
             continue;
           }
+          String t = com.openorigins.client.util.MenuLore.actionText(line.getString());
           if (t.isEmpty() && !cosmeticTip.isEmpty()) {
             continue;
           }

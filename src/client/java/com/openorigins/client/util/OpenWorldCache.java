@@ -107,11 +107,13 @@ public final class OpenWorldCache {
           .openorigins$getBossEvents().values();
       boolean lives = false;
       boolean fight = false;
+      boolean world = false;
       StringBuilder names = new StringBuilder();
       for (var e : events) {
         try {
           String name = e.getName().getString();
           if (noteBossBar(name)) {
+            world = true;
             continue;
           }
           if (name.isBlank()) {
@@ -134,6 +136,12 @@ public final class OpenWorldCache {
           }
         } catch (Throwable ignored) {
         }
+      }
+      // The bar disappears on leaving the world (a realm, the hub, a shop),
+      // and a stale colour used to label a fresh home "Orange Open World".
+      if (!world && currentWorldColor != null) {
+        currentWorldColor = null;
+        com.openorigins.client.util.DebugLog.info("[openworld] left the open world, colour cleared");
       }
       boolean room = lives || fight;
       if (room != bossRoomBars) {

@@ -513,6 +513,12 @@ public final class HomeInfoCache {
         template = e.getValue().lore();
         break;
       }
+      // Outside an open world the home sits in the player's realm: copy its
+      // wording from another realm home rather than an open-world one.
+      if (template == null && e.getValue().worldColor() == null
+          && e.getValue().lore().size() >= 3) {
+        template = e.getValue().lore();
+      }
       if (template == null && e.getValue().lore().size() >= 3) {
         template = e.getValue().lore();
       }
@@ -528,8 +534,7 @@ public final class HomeInfoCache {
     if (template != null && template.size() >= 3) {
       List<Component> built = new ArrayList<>(template.size());
       built.add(styled(template.get(0), "Created: ", created));
-      String worldName = color == null
-          ? template.get(1).getString().replaceFirst("(?i)^world:\\s*", "")
+      String worldName = color == null ? realmName()
           : com.openorigins.client.util.OpenWorldCache.worldName(color);
       built.add(styled(template.get(1), "World: ", worldName));
       built.add(styled(template.get(2), "Position: ", coords));
@@ -540,8 +545,8 @@ public final class HomeInfoCache {
     } else {
       lore = List.of(
           Component.literal("Created: " + created),
-          Component.literal("World: "
-              + (color == null ? "" : com.openorigins.client.util.OpenWorldCache.worldName(color))),
+          Component.literal("World: " + (color == null ? realmName()
+              : com.openorigins.client.util.OpenWorldCache.worldName(color))),
           Component.literal("Position: " + coords));
     }
     long anchor = color == null ? 0 : OpenWorldCache.resetAt(color);
@@ -550,6 +555,19 @@ public final class HomeInfoCache {
     }
     CACHE.put(k, new Info(List.copyOf(lore), color, anchor));
     flushSave();
+  }
+
+  /** Provisional realm name the server uses for a home made outside open worlds. */
+  static String realmName() {
+    String owner = null;
+    try {
+      net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+      if (mc != null && mc.getUser() != null) {
+        owner = mc.getUser().getName();
+      }
+    } catch (Throwable ignored) {
+    }
+    return owner == null || owner.isBlank() ? "Realm" : owner + "'s Realm";
   }
 
   /** Rebuilds a two-part lore line (fixed prefix + variable value), keeping

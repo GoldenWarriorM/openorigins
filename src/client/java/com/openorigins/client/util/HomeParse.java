@@ -49,18 +49,43 @@ public final class HomeParse {
     return sb.toString();
   }
 
-  /** First known world colour on the "World:" lore line, or null. */
+  /**
+   * Colour of the "World:" lore line, or null when it is not an open world.
+   *
+   * <p>Only the start of the value counts: the line is "World: Orange Open
+   * World" (or "World: Blue - PvP"), while a home in the player's own realm
+   * reads "World: GoldenWarriorM's Realm". Substring matching used to paint
+   * such a realm home with whatever colour its owner's name happened to
+   * contain.
+   */
   public static String worldColor(List<String> lines) {
     for (String line : lines) {
-      String s = line == null ? "" : line.toLowerCase(Locale.ROOT);
-      if (s.contains("world:")) {
+      if (line == null) {
+        continue;
+      }
+      int at = line.toLowerCase(Locale.ROOT).indexOf("world:");
+      if (at < 0) {
+        continue;
+      }
+      String value = line.substring(at + "world:".length()).strip().toLowerCase(Locale.ROOT);
+      for (String c : WORLD_COLORS) {
+        // A colour word alone ("Red"), as a suffix ("Blue - PvP") or the
+        // open-world phrasing ("Orange Open World"); not a realm that merely
+        // starts with a colour ("Orange Grove Realm").
+        if (value.equals(c) || value.startsWith(c + " -") || value.startsWith(c + " \u2013")
+            || value.startsWith(c + " open world")) {
+          return c;
+        }
+      }
+      if (value.startsWith("open world")) {
+        // Boss-bar phrasing: "Open World <colour>".
         for (String c : WORLD_COLORS) {
-          if (s.contains(c)) {
+          if (value.contains(c)) {
             return c;
           }
         }
-        return null;
       }
+      return null;
     }
     return null;
   }
