@@ -494,9 +494,7 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
             v -> OpenOriginsConfig.getInstance().setCommandGapMs(v), 250, 10));
         CycleRow fillRow = new CycleRow(this, "config.openorigins.radial_fill",
             "config.openorigins.radial_fill_hint",
-            () -> Component.translatable("config.openorigins.radial_fill."
-                + OpenOriginsConfig.getInstance().getRadialFill().name()
-                    .toLowerCase(java.util.Locale.ROOT)).getString(),
+            () -> OpenOriginsConfig.getInstance().getRadialFill().name(),
             () -> OpenOriginsConfig.getInstance().cycleRadialFill(),
             () -> OpenOriginsConfig.getInstance()
                 .setRadialFill(OpenOriginsConfig.RadialFill.ON),
