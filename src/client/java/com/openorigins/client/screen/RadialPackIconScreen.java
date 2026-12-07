@@ -28,8 +28,11 @@ public final class RadialPackIconScreen extends Screen {
   private final Consumer<String> sink;
 
   private List<RadialPackIcons.Section> sections = List.of();
+  private Button uselessButton;
   private int sectionIndex;
   private int page;
+  /** Marked pictures stay out of the grid until the toggle asks for them. */
+  private boolean showMarked;
   private int cols = 1;
   private int gridX;
   private int gridTop;
@@ -65,13 +68,34 @@ public final class RadialPackIconScreen extends Screen {
           .bounds(tx + i * (tabW + 6), 48, tabW, 20).build());
     }
 
+    int row = this.height - 38;
+    int left = this.width / 2 - 164;
     this.addRenderableWidget(Button.builder(Component.literal("<"), b -> this.flip(-1))
-        .bounds(this.width / 2 - 96, this.height - 38, 30, 20).build());
+        .bounds(left, row, 30, 20).build());
     this.addRenderableWidget(Button.builder(
         Component.translatable("menu.openorigins.icon_picker.done"), b -> this.back())
-        .bounds(this.width / 2 - 60, this.height - 38, 120, 20).build());
+        .bounds(left + 36, row, 120, 20).build());
     this.addRenderableWidget(Button.builder(Component.literal(">"), b -> this.flip(1))
-        .bounds(this.width / 2 + 66, this.height - 38, 30, 20).build());
+        .bounds(left + 162, row, 30, 20).build());
+    this.uselessButton = this.addRenderableWidget(Button.builder(this.uselessLabel(),
+            b -> this.toggleUseless())
+        .bounds(left + 198, row, 130, 20).build());
+  }
+
+  /** Marked pictures are hidden by default; the toggle brings them back. */
+  private Component uselessLabel() {
+    Component base = Component.translatable(this.showMarked
+        ? "menu.openorigins.icon_picker.pack_hide_useless"
+        : "menu.openorigins.icon_picker.pack_show_useless");
+    return Component.literal(base.getString() + " " + RadialPackIcons.markedCount());
+  }
+
+  private void toggleUseless() {
+    this.showMarked = !this.showMarked;
+    this.page = 0;
+    if (this.uselessButton != null) {
+      this.uselessButton.setMessage(this.uselessLabel());
+    }
   }
 
   private Component tabLabel(int index) {
@@ -86,6 +110,9 @@ public final class RadialPackIconScreen extends Screen {
   private void showSection(int index) {
     this.sectionIndex = index;
     this.page = 0;
+    if (this.uselessButton != null) {
+      this.uselessButton.setMessage(this.uselessLabel());
+    }
   }
 
   /** One wheel notch or arrow button: the next whole page. */
@@ -97,7 +124,17 @@ public final class RadialPackIconScreen extends Screen {
     if (this.sectionIndex < 0 || this.sectionIndex >= this.sections.size()) {
       return List.of();
     }
-    return this.sections.get(this.sectionIndex).paths();
+    List<String> all = this.sections.get(this.sectionIndex).paths();
+    if (this.showMarked || RadialPackIcons.markedCount() == 0) {
+      return all;
+    }
+    List<String> useful = new java.util.ArrayList<>(all.size());
+    for (String path : all) {
+      if (!RadialPackIcons.isMarked(path)) {
+        useful.add(path);
+      }
+    }
+    return useful;
   }
 
   private int rowCount() {
