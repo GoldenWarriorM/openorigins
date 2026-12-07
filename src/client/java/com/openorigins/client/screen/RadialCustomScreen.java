@@ -19,10 +19,13 @@ import net.minecraft.network.chat.Component;
  * same form edits and deletes an existing button.
  */
 public final class RadialCustomScreen extends Screen {
-  private static final int W = 380;
-  private static final int ROW = 26;
-  /** Label column: wide enough for "Command" plus the field's own margin. */
-  private static final int LABEL_W = 112;
+  private static final int W = 420;
+  private static final int ROW = 28;
+  /** Label column, wide enough for "Command" plus the field's own margin. */
+  private static final int LABEL_W = 96;
+  private static final int PAD = 14;
+  private static final int FIELD_H = 18;
+  private static final int BUTTON_H = 20;
 
   /** Form contents kept across a trip to the icon picker. */
   private record State(String name, String command, boolean teleport, String iconFile,
@@ -35,6 +38,12 @@ public final class RadialCustomScreen extends Screen {
   private boolean teleport;
   private String iconFile;
   private String iconPack;
+
+  private int panelX;
+  private int panelY;
+  private int panelH;
+  private int contentY;
+  private int deleteY;
 
   public RadialCustomScreen(RadialCustom.Button existing) {
     this(existing, null);
@@ -56,17 +65,24 @@ public final class RadialCustomScreen extends Screen {
     this.iconPack = this.state != null ? this.state.iconPack()
         : this.existing == null ? null : this.existing.packIcon();
 
-    int x = (this.width - W) / 2;
-    int y = this.height / 2 - 96;
+    boolean deletable = this.existing != null;
+    // Title strip, five rows, hints, Save/Cancel and the optional Delete row.
+    this.panelH = 30 + ROW * 5 + 24 + BUTTON_H + 12 + (deletable ? 24 : 0);
+    this.panelX = (this.width - W) / 2;
+    this.panelY = this.height / 2 - this.panelH / 2;
+    this.contentY = this.panelY + 30;
 
-    this.nameBox = new EditBox(this.font, x + LABEL_W, y + 14, W - LABEL_W, 18,
+    int fieldX = this.panelX + PAD + LABEL_W;
+    int fieldW = W - PAD * 2 - LABEL_W;
+
+    this.nameBox = new EditBox(this.font, fieldX, this.contentY, fieldW, FIELD_H,
         Component.translatable("menu.openorigins.custom.name"));
     this.nameBox.setMaxLength(32);
     this.nameBox.setValue(this.state != null ? this.state.name()
         : this.existing == null ? "" : this.existing.label());
     this.addRenderableWidget(this.nameBox);
 
-    this.commandBox = new EditBox(this.font, x + LABEL_W, y + 14 + ROW, W - LABEL_W, 18,
+    this.commandBox = new EditBox(this.font, fieldX, this.contentY + ROW, fieldW, FIELD_H,
         Component.translatable("menu.openorigins.custom.command"));
     this.commandBox.setMaxLength(96);
     this.commandBox.setValue(this.state != null ? this.state.command()
@@ -76,28 +92,32 @@ public final class RadialCustomScreen extends Screen {
     this.addRenderableWidget(Button.builder(this.teleportLabel(), b -> {
       this.teleport = !this.teleport;
       b.setMessage(this.teleportLabel());
-    }).bounds(x + LABEL_W, y + 14 + ROW * 2, W - LABEL_W, 20).build());
+    }).bounds(fieldX, this.contentY + ROW * 2 + 2, fieldW, BUTTON_H).build());
 
-    // 16 px preview sits left of the button that opens the picker.
+    // 24 px slot with the current picture, then the button that opens the picker.
+    int iconY = this.contentY + ROW * 3;
     this.addRenderableWidget(Button.builder(
         Component.translatable("menu.openorigins.custom.choose"), b -> this.chooseIcon())
-        .bounds(x + LABEL_W + 24, y + 14 + ROW * 3, W - LABEL_W - 24, 20).build());
+        .bounds(fieldX + 30, iconY + 2, fieldW - 30, BUTTON_H).build());
 
     this.addRenderableWidget(Button.builder(
         Component.translatable("menu.openorigins.custom.browse"), b -> this.browse())
-        .bounds(x + LABEL_W, y + 14 + ROW * 4, W - LABEL_W, 20).build());
+        .bounds(fieldX, this.contentY + ROW * 4 + 2, fieldW, BUTTON_H).build());
 
-    int half = (W - 8) / 2;
+    int buttonsY = this.contentY + ROW * 5 + 24;
+    int half = (W - PAD * 2 - 8) / 2;
+    int left = this.panelX + PAD;
     this.addRenderableWidget(Button.builder(Component.translatable("menu.openorigins.custom.save"),
-        b -> this.save()).bounds(x, y + 14 + ROW * 7, half, 20).build());
+        b -> this.save()).bounds(left, buttonsY, half, BUTTON_H).build());
     this.addRenderableWidget(Button.builder(
         Component.translatable("menu.openorigins.custom.cancel"), b -> this.back())
-        .bounds(x + half + 8, y + 14 + ROW * 7, half, 20).build());
+        .bounds(left + half + 8, buttonsY, half, BUTTON_H).build());
 
-    if (this.existing != null) {
-      this.addRenderableWidget(Button.builder(
-          Component.translatable("menu.openorigins.custom.delete"), b -> this.delete())
-          .bounds(x, y + 14 + ROW * 7 + 26, W, 20).build());
+    if (deletable) {
+      this.deleteY = buttonsY + 24;
+      // The label is drawn in red over an empty button, so it reads as danger.
+      this.addRenderableWidget(Button.builder(Component.empty(), b -> this.delete())
+          .bounds(left, this.deleteY, W - PAD * 2, BUTTON_H).build());
     }
   }
 
@@ -186,35 +206,61 @@ public final class RadialCustomScreen extends Screen {
   public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
       float partialTick) {
     super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-    int x = (this.width - W) / 2;
-    int y = this.height / 2 - 96;
-    Component title = this.getTitle();
-    graphics.text(this.font, title, this.width / 2 - this.font.width(title) / 2, 16,
-        0xFFFFFFFF);
-    graphics.text(this.font, Component.translatable("menu.openorigins.custom.name"), x + 4,
-        y + 19, 0xFFBFC6D2);
-    graphics.text(this.font, Component.translatable("menu.openorigins.custom.command"), x + 4,
-        y + 19 + ROW, 0xFFBFC6D2);
-    graphics.text(this.font, Component.translatable("menu.openorigins.custom.icon"), x + 4,
-        y + 19 + ROW * 3, 0xFFBFC6D2);
 
-    int ix = x + LABEL_W;
-    int iy = y + 14 + ROW * 3 + 2;
+    int right = this.panelX + W;
+    int bottom = this.panelY + this.panelH;
+    graphics.fill(this.panelX, this.panelY, right, bottom, 0xD014171C);
+    int edge = 0xFF3A4152;
+    graphics.fill(this.panelX, this.panelY, right, this.panelY + 1, edge);
+    graphics.fill(this.panelX, bottom - 1, right, bottom, edge);
+    graphics.fill(this.panelX, this.panelY, this.panelX + 1, bottom, edge);
+    graphics.fill(right - 1, this.panelY, right, bottom, edge);
+
+    Component title = this.getTitle();
+    graphics.text(this.font, title, this.width / 2 - this.font.width(title) / 2,
+        this.panelY + 10, 0xFFFFFFFF);
+    graphics.fill(this.panelX + PAD, this.panelY + 24, right - PAD, this.panelY + 25, edge);
+
+    int labelX = this.panelX + PAD;
+    int fieldX = this.panelX + PAD + LABEL_W;
+    int labelColor = 0xFFBFC6D2;
+    graphics.text(this.font, Component.translatable("menu.openorigins.custom.name"), labelX,
+        this.contentY + 5, labelColor);
+    graphics.text(this.font, Component.translatable("menu.openorigins.custom.command"), labelX,
+        this.contentY + ROW + 5, labelColor);
+
+    int iconY = this.contentY + ROW * 3;
+    graphics.text(this.font, Component.translatable("menu.openorigins.custom.icon"), labelX,
+        iconY + 8, labelColor);
+    // Slot behind the picture so an empty choice still reads as a field.
+    graphics.fill(fieldX, iconY + 1, fieldX + 24, iconY + 25, 0x80000000);
+    graphics.fill(fieldX, iconY + 1, fieldX + 24, iconY + 2, edge);
+    graphics.fill(fieldX, iconY + 24, fieldX + 24, iconY + 25, edge);
+    graphics.fill(fieldX, iconY + 1, fieldX + 1, iconY + 25, edge);
+    graphics.fill(fieldX + 23, iconY + 1, fieldX + 24, iconY + 25, edge);
     if (this.iconPack != null && !this.iconPack.isBlank()) {
-      RadialPackIcons.drawFitted(graphics, this.iconPack, ix, iy, 16);
+      RadialPackIcons.drawFitted(graphics, this.iconPack, fieldX + 4, iconY + 5, 16);
     } else if (this.iconFile != null && !this.iconFile.isBlank()) {
       var loaded = UserIcons.get(this.iconFile);
       if (loaded.isPresent()) {
         var li = loaded.get();
-        VersionCompat.blitFull(graphics, li.textureId(), ix, iy, 0.0F, 0.0F, 16, 16,
-            li.width(), li.height(), li.width(), li.height());
+        VersionCompat.blitFull(graphics, li.textureId(), fieldX + 4, iconY + 5, 0.0F, 0.0F,
+            16, 16, li.width(), li.height(), li.width(), li.height());
       }
     }
 
-    Component hint = Component.translatable("menu.openorigins.custom.teleport_hint");
-    graphics.text(this.font, hint, x, y + 14 + ROW * 5 + 4, 0xFF808080);
-    Component files = Component.translatable("menu.openorigins.custom.icon_hint");
-    graphics.text(this.font, files, x, y + 14 + ROW * 5 + 16, 0xFF808080);
+    int hintY = this.contentY + ROW * 5;
+    int hintColor = 0xFF7A808A;
+    graphics.text(this.font, Component.translatable("menu.openorigins.custom.teleport_hint"),
+        labelX, hintY, hintColor);
+    graphics.text(this.font, Component.translatable("menu.openorigins.custom.icon_hint"),
+        labelX, hintY + 11, hintColor);
+
+    if (this.existing != null) {
+      Component label = Component.translatable("menu.openorigins.custom.delete");
+      graphics.text(this.font, label, this.width / 2 - this.font.width(label) / 2,
+          this.deleteY + 6, 0xFFFF5A5A);
+    }
   }
 
   @Override
