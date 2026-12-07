@@ -208,51 +208,66 @@ public final class RadialPackIcons {
   }
 
   /**
-   * Pictures the player marked useless in the picker. They stay in the pack
-   * (nothing is deleted), they are just left out of the grid, and the list
-   * survives restarts in {@code config/openorigins_radial_hidden_icons.json}.
+   * Pictures the player marked useless in the picker. Marking never touches the
+   * pack and never hides anything for good: the cell keeps its place in the grid
+   * with a red cross, so a second right-click undoes the mark. The list survives
+   * restarts in {@code config/openorigins_radial_marked_icons.json}.
    */
-  private static final LinkedHashSet<String> HIDDEN = new LinkedHashSet<>();
-  private static boolean hiddenLoaded;
+  private static final LinkedHashSet<String> MARKED = new LinkedHashSet<>();
+  private static boolean markedLoaded;
 
-  public static synchronized boolean isHidden(String path) {
-    ensureHidden();
-    return path != null && HIDDEN.contains(path);
+  public static synchronized boolean isMarked(String path) {
+    ensureMarked();
+    return path != null && MARKED.contains(path);
   }
 
-  public static synchronized int hiddenCount() {
-    ensureHidden();
-    return HIDDEN.size();
+  public static synchronized int markedCount() {
+    ensureMarked();
+    return MARKED.size();
   }
 
-  public static synchronized List<String> hiddenPaths() {
-    ensureHidden();
-    return List.copyOf(HIDDEN);
+  public static synchronized List<String> markedPaths() {
+    ensureMarked();
+    return List.copyOf(MARKED);
   }
 
-  /** Hides a picture, or brings it back when it was hidden. Returns the new state. */
-  public static synchronized boolean toggleHidden(String path) {
-    ensureHidden();
+  /** Marks a picture, or clears the mark. Returns true when it is marked now. */
+  public static synchronized boolean toggleMarked(String path) {
+    ensureMarked();
     if (path == null || path.isBlank()) {
       return false;
     }
-    boolean hidden;
-    if (HIDDEN.remove(path)) {
-      hidden = false;
+    boolean marked;
+    if (MARKED.remove(path)) {
+      marked = false;
     } else {
-      HIDDEN.add(path);
-      hidden = true;
+      MARKED.add(path);
+      marked = true;
     }
-    writeHidden();
-    return hidden;
+    writeMarked();
+    return marked;
   }
 
-  private static void ensureHidden() {
-    if (hiddenLoaded) {
+  private static Path markedFile() {
+    return net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()
+        .resolve("openorigins_radial_marked_icons.json");
+  }
+
+  /** Older builds kept the same paths under a "hidden" file name. */
+  private static Path legacyFile() {
+    return net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()
+        .resolve("openorigins_radial_hidden_icons.json");
+  }
+
+  private static void ensureMarked() {
+    if (markedLoaded) {
       return;
     }
-    hiddenLoaded = true;
-    Path path = hiddenFile();
+    markedLoaded = true;
+    Path path = markedFile();
+    if (!Files.isRegularFile(path)) {
+      path = legacyFile();
+    }
     if (!Files.isRegularFile(path)) {
       return;
     }
@@ -263,33 +278,28 @@ public final class RadialPackIcons {
       }
       for (JsonElement element : root.getAsJsonArray()) {
         if (element.isJsonPrimitive()) {
-          HIDDEN.add(element.getAsString());
+          MARKED.add(element.getAsString());
         }
       }
-      DebugLog.info("[radial] {} hidden pack icons", HIDDEN.size());
+      DebugLog.info("[radial] {} marked pack icons", MARKED.size());
     } catch (Throwable t) {
-      DebugLog.warn("[radial] hidden pack icon list unreadable, starting empty", t);
-      HIDDEN.clear();
+      DebugLog.warn("[radial] marked pack icon list unreadable, starting empty", t);
+      MARKED.clear();
     }
   }
 
-  private static void writeHidden() {
+  private static void writeMarked() {
     try {
       JsonArray array = new JsonArray();
-      for (String path : HIDDEN) {
+      for (String path : MARKED) {
         array.add(path);
       }
-      Path path = hiddenFile();
+      Path path = markedFile();
       Files.createDirectories(path.getParent());
       Files.writeString(path, array.toString(), StandardCharsets.UTF_8);
     } catch (Throwable t) {
-      DebugLog.warn("[radial] hidden pack icon list save failed", t);
+      DebugLog.warn("[radial] marked pack icon list save failed", t);
     }
-  }
-
-  private static Path hiddenFile() {
-    return net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()
-        .resolve("openorigins_radial_hidden_icons.json");
   }
 
   /** Readable row label: file name without extension, underscores to spaces. */

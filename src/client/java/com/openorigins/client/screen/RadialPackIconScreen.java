@@ -2,7 +2,6 @@ package com.openorigins.client.screen;
 
 import com.openorigins.client.util.RadialPackIcons;
 import com.openorigins.client.util.VersionCompat;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -26,8 +25,6 @@ public final class RadialPackIconScreen extends Screen {
   private final Consumer<String> sink;
 
   private List<RadialPackIcons.Section> sections = List.of();
-  private final List<Button> tabs = new ArrayList<>();
-  private Button hiddenButton;
   private int sectionIndex;
   private int scroll;
   private int cols = 1;
@@ -35,8 +32,6 @@ public final class RadialPackIconScreen extends Screen {
   private int gridTop;
   private int gridBottom;
   private int shownRows;
-  /** True while the grid lists the pictures the player marked useless. */
-  private boolean hiddenOnly;
 
   public RadialPackIconScreen(String subtitle, String current, Consumer<String> sink) {
     super(Component.translatable("menu.openorigins.icon_picker.pack_title"));
@@ -61,21 +56,15 @@ public final class RadialPackIconScreen extends Screen {
     int tabW = Math.min(160, (this.width - 40 - (tabs - 1) * 6) / tabs);
     int totalW = tabW * tabs + (tabs - 1) * 6;
     int tx = this.width / 2 - totalW / 2;
-    this.tabs.clear();
     for (int i = 0; i < tabs; i++) {
       final int index = i;
-      Button tab = Button.builder(this.tabLabel(i), b -> this.showSection(index))
-          .bounds(tx + i * (tabW + 6), 48, tabW, 20).build();
-      this.tabs.add(tab);
-      this.addRenderableWidget(tab);
+      this.addRenderableWidget(Button.builder(this.tabLabel(i), b -> this.showSection(index))
+          .bounds(tx + i * (tabW + 6), 48, tabW, 20).build());
     }
 
     this.addRenderableWidget(Button.builder(
         Component.translatable("menu.openorigins.icon_picker.done"), b -> this.back())
         .bounds(this.width / 2 - 60, this.height - 38, 120, 20).build());
-    this.hiddenButton = this.addRenderableWidget(Button.builder(this.hiddenLabel(),
-            b -> this.toggleHiddenView())
-        .bounds(this.width / 2 + 66, this.height - 38, 120, 20).build());
   }
 
   private Component tabLabel(int index) {
@@ -84,60 +73,19 @@ public final class RadialPackIconScreen extends Screen {
     }
     RadialPackIcons.Section section = this.sections.get(index);
     return Component.translatable(section.titleKey())
-        .append(Component.literal(" " + this.visible(section.paths()).size()));
-  }
-
-  private Component hiddenLabel() {
-    Component base = Component.translatable(this.hiddenOnly
-        ? "menu.openorigins.icon_picker.pack_show_all"
-        : "menu.openorigins.icon_picker.pack_hidden");
-    return Component.literal(base.getString() + " " + RadialPackIcons.hiddenCount());
-  }
-
-  private void toggleHiddenView() {
-    this.hiddenOnly = !this.hiddenOnly;
-    this.scroll = 0;
-    this.refreshLabels();
-  }
-
-  /** Counts and the Hidden button follow the marks without reopening the screen. */
-  private void refreshLabels() {
-    for (int i = 0; i < this.tabs.size(); i++) {
-      this.tabs.get(i).setMessage(this.tabLabel(i));
-    }
-    if (this.hiddenButton != null) {
-      this.hiddenButton.setMessage(this.hiddenLabel());
-    }
+        .append(Component.literal(" " + section.paths().size()));
   }
 
   private void showSection(int index) {
-    this.hiddenOnly = false;
     this.sectionIndex = index;
     this.scroll = 0;
-    this.refreshLabels();
-  }
-
-  private List<String> visible(List<String> all) {
-    if (RadialPackIcons.hiddenCount() == 0) {
-      return all;
-    }
-    List<String> out = new ArrayList<>(all.size());
-    for (String path : all) {
-      if (!RadialPackIcons.isHidden(path)) {
-        out.add(path);
-      }
-    }
-    return out;
   }
 
   private List<String> paths() {
-    if (this.hiddenOnly) {
-      return RadialPackIcons.hiddenPaths();
-    }
     if (this.sectionIndex < 0 || this.sectionIndex >= this.sections.size()) {
       return List.of();
     }
-    return this.visible(this.sections.get(this.sectionIndex).paths());
+    return this.sections.get(this.sectionIndex).paths();
   }
 
   private int maxScroll() {
@@ -170,12 +118,10 @@ public final class RadialPackIconScreen extends Screen {
         this.sink.accept(RadialPackIcons.packValue(path));
         return true;
       }
-      // Right-click marks a useless picture: it leaves the grid for good and
-      // can be brought back from the Hidden view.
+      // Right-click marks a useless picture in place, so a mistake is one more
+      // right-click away: the cell stays where it was with a red cross.
       if (event.button() == VersionCompat.mouseRight()) {
-        RadialPackIcons.toggleHidden(path);
-        this.scroll = Math.max(0, Math.min(this.maxScroll(), this.scroll));
-        this.refreshLabels();
+        RadialPackIcons.toggleMarked(path);
         return true;
       }
     }
@@ -248,16 +194,41 @@ public final class RadialPackIconScreen extends Screen {
         }
         RadialPackIcons.drawFitted(graphics, path, x + (CELL - ICON) / 2,
             y + (CELL - ICON) / 2, ICON);
+        if (RadialPackIcons.isMarked(path)) {
+          this.drawCross(graphics, x, y);
+        }
       }
     }
     Component hint = Component.translatable("menu.openorigins.icon_picker.pack_hide_hint");
     graphics.text(this.font, hint, 12, this.height - 34, 0xFF808080);
+    int marked = RadialPackIcons.markedCount();
+    if (marked > 0) {
+      Component count = Component.literal("(" + marked + " marked)");
+      graphics.text(this.font, count, 12 + this.font.width(hint) + 6, this.height - 34,
+          0xFFFF7A7A);
+    }
     if (this.maxScroll() > 0) {
       // Rows on screen, not a page number: "1-6 / 10" for the first screenful.
       Component more = Component.literal((this.scroll + 1) + "-"
           + Math.min(this.scroll + this.shownRows, this.rowCount()) + " / " + this.rowCount());
       graphics.text(this.font, more, this.width - 12 - this.font.width(more),
           this.height - 34, 0xFF808080);
+    }
+  }
+
+  /** Red frame and cross over a marked picture: it stays visible and clickable. */
+  private void drawCross(GuiGraphicsExtractor graphics, int x, int y) {
+    int red = 0xFFD03A3A;
+    graphics.fill(x - 2, y - 2, x + CELL - 2, y + CELL - 2, 0x33B02020);
+    graphics.fill(x - 2, y - 2, x + CELL - 2, y - 1, red);
+    graphics.fill(x - 2, y + CELL - 3, x + CELL - 2, y + CELL - 2, red);
+    graphics.fill(x - 2, y - 2, x - 1, y + CELL - 2, red);
+    graphics.fill(x + CELL - 3, y - 2, x + CELL - 2, y + CELL - 2, red);
+    int cx = x + CELL / 2 - 2;
+    int cy = y + CELL / 2 - 2;
+    for (int i = 0; i < 5; i++) {
+      graphics.fill(cx + i, cy + i, cx + i + 1, cy + i + 1, red);
+      graphics.fill(cx + 4 - i, cy + i, cx + 5 - i, cy + i + 1, red);
     }
   }
 
