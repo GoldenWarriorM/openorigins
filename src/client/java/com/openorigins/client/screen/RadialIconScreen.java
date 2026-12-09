@@ -178,7 +178,12 @@ public final class RadialIconScreen extends Screen {
     // pack tabs. All of them exist once; the tab only flips visibility.
     // Own-PNG tab: one footer line, Browse on the left, Open folder on the right.
     int contextY = this.height - 30;
-    int mineW = 150;
+    int centerLeft = this.width / 2 - 96;
+    int centerRight = this.width / 2 + 96;
+    // Side buttons give way to the middle Done cluster on a narrow window.
+    int sideCap = Math.max(60,
+        Math.min(centerLeft - 18 - 6, this.width - 18 - centerRight - 6));
+    int mineW = Math.min(150, sideCap);
     this.browseButton = this.addRenderableWidget(Button.builder(
         Component.translatable("menu.openorigins.icon_picker.browse"), b -> this.browse())
         .bounds(18, contextY, mineW, 20).build());
@@ -187,9 +192,9 @@ public final class RadialIconScreen extends Screen {
         b -> this.openFolder()).bounds(this.width - 18 - mineW, contextY, mineW, 20).build());
     this.uselessButton = this.addRenderableWidget(Button.builder(this.uselessLabel(),
             b -> this.toggleUseless())
-        .bounds(18, this.height - 30, 160, 20).build());
+        .bounds(18, this.height - 30, Math.min(160, sideCap), 20).build());
 
-    int left = this.width / 2 - 96;
+    int left = centerLeft;
     int row = this.height - 30;
     this.addRenderableWidget(Button.builder(Component.literal("<"), b -> this.flip(-1))
         .bounds(left, row, 30, 20).build());
@@ -292,6 +297,9 @@ public final class RadialIconScreen extends Screen {
     this.page = 0;
     if (this.uselessButton != null) {
       this.uselessButton.setMessage(this.uselessLabel());
+      // The count grows with the toggle, so keep the button inside its slot.
+      int cap = Math.max(60, this.width / 2 - 96 - 18 - 6);
+      this.uselessButton.setWidth(Math.min(160, cap));
     }
     this.layoutTabs();
   }
