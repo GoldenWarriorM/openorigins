@@ -8,78 +8,59 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Auto-expands the auction house view. The server's /ah menu is a plain chest
- * with a "Expand View" button; it is clicked once the menu contents arrive, so
- * the wide list shows up without the manual click.
+ * Auto-expands the auction house view. The server sends /ah as a plain chest
+ * with an "Expand View" button; the button is clicked once per menu, as soon
+ * as its contents arrive, so the wide list shows up without the manual click.
  *
  * The server has no expanded-view command (/ah exposes only find and player)
- * and always sends the narrow menu first, so a direct request is not possible.
+ * and always sends the narrow menu first, so the click is the only way.
  */
 public final class AhAutoExpand {
   private AhAutoExpand() {}
 
-  /** A second click in the same window is only retried after this pause. */
-  private static final long RETRY_MS = 3000L;
-  private static final int MAX_CLICKS_PER_WINDOW = 2;
-
-  private static int lastWindowId = -1;
-  private static int clicksInWindow;
-  private static long lastClickMs;
+  /** The menu this helper already clicked; each /ah open is a new menu. */
+  private static AbstractContainerMenu clicked;
 
   /** Called on every container content update while a server screen is open. */
   public static void onContainer(AbstractContainerScreen<?> screen) {
-    if (screen == null) {
+    if (screen == null || !OpenOriginsConfig.getInstance().isAhAutoExpand()) {
       return;
     }
     AbstractContainerMenu menu = screen.getMenu();
-    if (menu == null || menu.containerId == 0) {
+    if (menu == null || menu.containerId == 0 || menu == clicked) {
+      return;
+    }
+    Minecraft mc = Minecraft.getInstance();
+    if (mc == null || mc.player == null || mc.gameMode == null) {
+      return;
+    }
+    // Only the container the player is looking at, and never with a carried
+    // item: a stray click would drop it into an auction slot.
+    if (mc.player.containerMenu != menu || !menu.getCarried().isEmpty()) {
       return;
     }
     try {
       int expandSlot = -1;
+      boolean refresh = false;
       for (int i = 0; i < menu.slots.size(); i++) {
-        if (!menu.slots.get(i).hasItem()) {
+        ItemStack stack = menu.slots.get(i).getItem();
+        if (stack.isEmpty()) {
           continue;
         }
-        ItemStack stack = menu.slots.get(i).getItem();
-        String norm = MenuLore.actionText(stack.getHoverName().getString()).replace('-', ' ');
-        if (norm.contains("expand view") || norm.contains("expanded view")) {
+        String name = MenuLore.actionText(stack.getHoverName().getString());
+        if (name.contains("expand view")) {
           expandSlot = i;
-          break;
+        } else if (name.contains("refresh")) {
+          refresh = true;
         }
       }
-      if (expandSlot < 0) {
+      // The Expand View plus Refresh pair belongs to the auction house only.
+      if (expandSlot < 0 || !refresh) {
         return;
       }
-      if (!OpenOriginsConfig.getInstance().isAhAutoExpand()) {
-        return;
-      }
-      if (menu.containerId != lastWindowId) {
-        lastWindowId = menu.containerId;
-        clicksInWindow = 0;
-        lastClickMs = 0;
-      }
-      if (clicksInWindow >= MAX_CLICKS_PER_WINDOW) {
-        return;
-      }
-      long now = System.currentTimeMillis();
-      if (now - lastClickMs < RETRY_MS) {
-        return;
-      }
-      Minecraft mc = Minecraft.getInstance();
-      if (mc == null || mc.player == null || mc.gameMode == null) {
-        return;
-      }
-      if (!menu.getCarried().isEmpty()) {
-        DebugLog.info("[ah-expand] click skipped: the cursor holds an item");
-        return;
-      }
-      if (mc.player.containerMenu != menu) {
-        DebugLog.info("[ah-expand] click skipped: menu is not the player's container");
-        return;
-      }
-      lastClickMs = now;
-      clicksInWindow++;
+      clicked = menu;
+      // Slot-click button 0 is the left button in the container protocol on
+      // both versions (same value the background teleport click sends).
       mc.gameMode.handleContainerInput(menu.containerId, expandSlot, 0, ContainerInput.PICKUP,
           mc.player);
       DebugLog.info("[ah-expand] clicked Expand View at slot {} in window {}", expandSlot,
