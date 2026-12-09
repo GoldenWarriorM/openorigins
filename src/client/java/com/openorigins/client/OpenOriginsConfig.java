@@ -48,7 +48,7 @@ public final class OpenOriginsConfig {
   private boolean titleJoinButton = true;
   private boolean pauseConfigButton = true;
   /** Click the server's "Expand View" button in /ah for the player. */
-  private boolean ahAutoExpand = true;
+  private boolean ahAutoExpand = false;
   private RadialFill radialFill = RadialFill.ON;
   /** Server command limiter window for our background fetches. Raising it is
    *  always safe; low values feel snappier but can trip the server anti-spam. */
@@ -548,7 +548,7 @@ public final class OpenOriginsConfig {
     useHandshake = true;
     titleJoinButton = true;
     pauseConfigButton = true;
-    ahAutoExpand = true;
+    ahAutoExpand = false;
     radialFill = RadialFill.ON;
     commandGapMs = 250;
     save();
