@@ -47,6 +47,8 @@ public final class OpenOriginsConfig {
   private boolean useHandshake = true;
   private boolean titleJoinButton = true;
   private boolean pauseConfigButton = true;
+  /** Click the server's "Expand View" button in /ah for the player. */
+  private boolean ahAutoExpand = true;
   private RadialFill radialFill = RadialFill.ON;
   /** Server command limiter window for our background fetches. Raising it is
    *  always safe; low values feel snappier but can trip the server anti-spam. */
@@ -191,6 +193,10 @@ public final class OpenOriginsConfig {
       if (cfgBtn != null) {
         pauseConfigButton = Boolean.parseBoolean(cfgBtn.trim());
       }
+      String ahExpand = props.getProperty("ah.auto.expand");
+      if (ahExpand != null) {
+        ahAutoExpand = Boolean.parseBoolean(ahExpand.trim());
+      }
       String fill = props.getProperty("menu.radial.fill");
       if (fill != null) {
         try {
@@ -234,6 +240,7 @@ public final class OpenOriginsConfig {
     props.setProperty("use.handshake", Boolean.toString(useHandshake));
     props.setProperty("ui.title.join.button", Boolean.toString(titleJoinButton));
     props.setProperty("ui.pause.config.button", Boolean.toString(pauseConfigButton));
+    props.setProperty("ah.auto.expand", Boolean.toString(ahAutoExpand));
     props.setProperty("menu.radial.fill", radialFill.name());
     props.setProperty("bgmenu.command.gap.ms", Integer.toString(commandGapMs));
     try {
@@ -302,6 +309,15 @@ public final class OpenOriginsConfig {
 
   public synchronized void setPauseConfigButton(boolean v) {
     pauseConfigButton = v;
+    save();
+  }
+
+  public synchronized boolean isAhAutoExpand() {
+    return ahAutoExpand;
+  }
+
+  public synchronized void setAhAutoExpand(boolean v) {
+    ahAutoExpand = v;
     save();
   }
 
@@ -437,6 +453,7 @@ public final class OpenOriginsConfig {
         && useHandshake
         && titleJoinButton
         && pauseConfigButton
+        && ahAutoExpand
         && radialFill == RadialFill.ON
         && commandGapMs == 250
         && servers.equals(new java.util.LinkedHashSet<>(DEFAULT_SERVERS));
@@ -531,6 +548,7 @@ public final class OpenOriginsConfig {
     useHandshake = true;
     titleJoinButton = true;
     pauseConfigButton = true;
+    ahAutoExpand = true;
     radialFill = RadialFill.ON;
     commandGapMs = 250;
     save();

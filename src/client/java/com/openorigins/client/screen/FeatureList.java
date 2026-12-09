@@ -477,6 +477,12 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
             () -> OpenOriginsConfig.getInstance().setPauseConfigButton(
                 !OpenOriginsConfig.getInstance().isPauseConfigButton()),
             true, v -> OpenOriginsConfig.getInstance().setPauseConfigButton(v)));
+        out.add(new ToggleRow(this, "config.openorigins.ah_auto_expand",
+            "config.openorigins.ah_auto_expand_hint",
+            () -> OpenOriginsConfig.getInstance().isAhAutoExpand(),
+            () -> OpenOriginsConfig.getInstance().setAhAutoExpand(
+                !OpenOriginsConfig.getInstance().isAhAutoExpand()),
+            true, v -> OpenOriginsConfig.getInstance().setAhAutoExpand(v)));
         out.add(new StepperRow(this, "config.openorigins.max_slots",
             "config.openorigins.capacity_hint",
             () -> OpenOriginsConfig.getInstance().getHomeCapacity(),

@@ -18,6 +18,8 @@
   "config.openorigins.title_join_button_hint": "Quick-join icon on the title screen",
   "config.openorigins.pause_config_button": "Pause config button",
   "config.openorigins.pause_config_button_hint": "Config icon in the pause menu",
+  "config.openorigins.ah_auto_expand": "Auto expand /ah view",
+  "config.openorigins.ah_auto_expand_hint": "Clicks the server's Expand View button in the auction house for you, so the wide list opens at once.",
   "config.openorigins.max_slots": "Max home slots",
   "config.openorigins.homes_fit": "Fit icons",
   "config.openorigins.homes_fit_hint": "Shrink home icons so the 5/6/12/15/18/21 grid keeps its shape; off keeps full size and scrolls the extra columns",

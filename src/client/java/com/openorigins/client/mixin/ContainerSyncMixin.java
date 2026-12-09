@@ -43,6 +43,7 @@ public abstract class ContainerSyncMixin {
       com.openorigins.client.util.AuctionPriceDb.scanMenu(container.getMenu(),
           container.getMenu().containerId);
       com.openorigins.client.util.AhCapture.capture(container.getTitle(), container.getMenu());
+      com.openorigins.client.util.AhAutoExpand.onContainer(container);
       com.openorigins.client.util.CosmeticCatalogCache.scan(container);
       com.openorigins.client.util.CosmeticCatalogCache.profilePoll(container);
     }
