@@ -142,15 +142,16 @@ public final class RadialIconScreen extends Screen {
     this.tabY = this.panelY + 8;
 
     this.layoutTabs();
-    // Flat, borderless field between two hairlines. The settings screen's
-    // shaded row turned into a dark stripe inside the panel and darkened its
-    // frame, so this screen uses lines only.
-    this.searchBox = new EditBox(this.font, this.panelX + 9, this.panelY + 39,
-        this.panelW - 18, 14,
+    // Same flat search bar as the settings screen: the shade spans the panel
+    // and a borderless field sits inside it, instead of vanilla's black box.
+    int rowTop = this.panelY + 35;
+    ConfigScreen.SearchField search = new ConfigScreen.SearchField(this.font,
+        this.panelX + 14, rowTop + 6, this.panelW - 28, 14,
         Component.translatable("menu.openorigins.icon_picker.pack_search"));
-    this.searchBox.setBordered(false);
-    this.searchBox.setHint(Component.translatable("menu.openorigins.icon_picker.pack_search")
+    search.setRow(this.panelX + 6, this.panelW - 12);
+    search.setHint(Component.translatable("menu.openorigins.icon_picker.pack_search")
         .withStyle(net.minecraft.ChatFormatting.GRAY));
+    this.searchBox = search;
     this.searchBox.setMaxLength(48);
     this.searchBox.setValue(this.query);
     this.searchBox.setResponder(text -> {
@@ -474,9 +475,6 @@ public final class RadialIconScreen extends Screen {
     graphics.fill(this.panelX, this.panelY, right, bottom, 0x60000000);
     graphics.fill(this.panelX + 8, this.tabY + TAB_H + 4, right - 8, this.tabY + TAB_H + 5,
         HAIRLINE);
-    // Closing line under the search field: the bar is framed by two lines and
-    // has no fill, so it can never darken the panel frame.
-    graphics.fill(this.panelX + 8, this.panelY + 56, right - 8, this.panelY + 57, HAIRLINE);
   }
 
   @Override
