@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.1.0-beta2] — 2026-12-09
+
+> Beta: features marked *Experimental* are still being worked on. Expect bugs and crashes.
+
+## Added
+
+- **Auto expand /ah view**: a new setting, off by default. Turn it on to click the
+  auction house's Expand View button for you, so the wide list opens at once.
+
+## Changed
+
+- **Settings**: Tab reaches the search box first. Category rows show a white outline
+  when focused and open with Enter or Space.
+- **Icon picker**: the search bar now matches the settings screen, and the grid shows
+  one more row of icons.
+- **Icon picker**: Browse and Open folder share one footer line. The left and right
+  buttons shrink on a narrow window instead of running under Done.
+- **Radial editor**: the catalog row content sits one pixel higher, so the command
+  hint no longer touches the selection frame.
+
 ## [2.1.0-beta1] — 2026-12-07
 
 > Beta: features marked *Experimental* are still being worked on. Expect bugs and crashes.
