@@ -138,7 +138,8 @@ public final class RadialIconScreen extends Screen {
     this.panelX = 18;
     this.panelY = 36;
     this.panelW = this.width - 36;
-    this.panelH = this.height - 70 - this.panelY;
+    // Lower bottom edge: one extra grid row fits above the footer.
+    this.panelH = this.height - 52 - this.panelY;
     this.tabY = this.panelY + 8;
 
     this.layoutTabs();
@@ -168,10 +169,14 @@ public final class RadialIconScreen extends Screen {
     this.cols = Math.max(4, (this.panelW - 24) / (CELL + GAP));
     this.gridX = this.width / 2 - this.cols * (CELL + GAP) / 2;
     this.shownRows = Math.max(1, (this.gridBottom - this.gridTop) / (CELL + GAP));
+    // A last row whose cells fit without their bottom gap is a row too.
+    if (this.gridBottom - this.gridTop - this.shownRows * (CELL + GAP) >= CELL) {
+      this.shownRows++;
+    }
 
     // Contextual row: own-PNG actions on the first tab, the marked toggle on the
     // pack tabs. All of them exist once; the tab only flips visibility.
-    int contextY = this.height - 64;
+    int contextY = this.height - 54;
     int mineW = 150;
     int mineLeft = this.width / 2 - (mineW * 2 + 8) / 2;
     this.browseButton = this.addRenderableWidget(Button.builder(
@@ -182,10 +187,10 @@ public final class RadialIconScreen extends Screen {
         b -> this.openFolder()).bounds(mineLeft + mineW + 8, contextY, mineW, 20).build());
     this.uselessButton = this.addRenderableWidget(Button.builder(this.uselessLabel(),
             b -> this.toggleUseless())
-        .bounds(18, this.height - 40, 160, 20).build());
+        .bounds(18, this.height - 30, 160, 20).build());
 
     int left = this.width / 2 - 96;
-    int row = this.height - 40;
+    int row = this.height - 30;
     this.addRenderableWidget(Button.builder(Component.literal("<"), b -> this.flip(-1))
         .bounds(left, row, 30, 20).build());
     this.addRenderableWidget(Button.builder(
@@ -511,7 +516,7 @@ public final class RadialIconScreen extends Screen {
 
     Component pageText = Component.literal((this.page + 1) + "/" + this.pageCount());
     graphics.text(this.font, pageText, this.width - 12 - this.font.width(pageText),
-        this.height - 34, TEXT_DIM);
+        this.height - 26, TEXT_DIM);
   }
 
   /** Settings-style tab strip: text, hairlines between, orange underline when picked. */
