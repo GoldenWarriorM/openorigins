@@ -709,7 +709,9 @@ public final class RadialEditorScreen extends Screen {
         boolean hovered, float partialTick) {
       Minecraft mc = Minecraft.getInstance();
       int x = this.getContentX() + 2;
-      int y = this.getContentY() + 3;
+      // One pixel higher than the old rows: the selection frame sits at the
+      // entry's bottom edge, so the command hint needs this gap above it.
+      int y = this.getContentY() + 1;
       if (this.action == null) {
         Component name = Component.translatable("menu.openorigins.radial_editor.custom");
         // The pack's own "add" cell from the homes panel, so a new custom button
