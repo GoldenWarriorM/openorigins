@@ -132,6 +132,8 @@ public class ConfigScreen extends Screen {
       final int idx = i;
       SideTabButton b = new SideTabButton(PANEL_X, PANEL_TOP + idx * ROW_H, pw, ROW_H,
           Component.translatable(this.tabs[i].getTitleKey()), () -> this.selectTab(idx));
+      // Search comes first in the Tab order, then the tabs, then the footer.
+      b.setTabOrderGroup(1);
       this.tabButtons.add(b);
       this.addRenderableWidget(b);
     }
@@ -147,6 +149,7 @@ public class ConfigScreen extends Screen {
       this.applyFilter();
       this.updateClearButton();
     });
+    this.searchBox.setTabOrderGroup(0);
     this.addRenderableWidget(this.searchBox);
     this.clearButton = new ClearButton(() -> {
       this.searchBox.setValue("");
@@ -169,7 +172,7 @@ public class ConfigScreen extends Screen {
         Button.builder(CommonComponents.GUI_DONE, button -> this.onClose()).width(200).build();
     footer.addChild(this.doneButton);
     this.layout.visitWidgets(button -> {
-      button.setTabOrderGroup(1);
+      button.setTabOrderGroup(2);
       this.addRenderableWidget(button);
     });
     this.selectTabSilently(0);
