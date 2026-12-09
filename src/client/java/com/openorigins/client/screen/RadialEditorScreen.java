@@ -63,7 +63,8 @@ public final class RadialEditorScreen extends Screen {
     this.cy = this.height / 2.0 + 4;
 
     int top = 44;
-    this.catalog = new CatalogList(this.minecraft, CAT_W - 12, this.height - top - 64, top, 22);
+    // 23, not 22: the command hint ends one pixel above the row frame.
+    this.catalog = new CatalogList(this.minecraft, CAT_W - 12, this.height - top - 64, top, 23);
     this.catalog.setX(6);
     this.addRenderableWidget(this.catalog);
 
