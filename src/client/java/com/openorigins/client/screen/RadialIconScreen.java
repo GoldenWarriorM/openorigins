@@ -472,10 +472,6 @@ public final class RadialIconScreen extends Screen {
     int right = this.panelX + this.panelW;
     int bottom = this.panelY + this.panelH;
     graphics.fill(this.panelX, this.panelY, right, bottom, 0x60000000);
-    graphics.fill(this.panelX, this.panelY, right, this.panelY + 1, HAIRLINE);
-    graphics.fill(this.panelX, bottom - 1, right, bottom, HAIRLINE);
-    graphics.fill(this.panelX, this.panelY, this.panelX + 1, bottom, HAIRLINE);
-    graphics.fill(right - 1, this.panelY, right, bottom, HAIRLINE);
     graphics.fill(this.panelX + 8, this.tabY + TAB_H + 4, right - 8, this.tabY + TAB_H + 5,
         HAIRLINE);
     // Closing line under the search field: the bar is framed by two lines and
@@ -501,6 +497,9 @@ public final class RadialIconScreen extends Screen {
     this.drawTabs(graphics, mouseX, mouseY);
 
     List<Cell> cells = this.cells();
+    // Frame last, over every widget: the search bar or the grid can never
+    // hide the panel's border lines.
+    this.drawPanelFrame(graphics);
     if (cells.isEmpty()) {
       Component empty = Component.translatable(this.isMine()
           ? "menu.openorigins.icon_picker.empty"
@@ -518,6 +517,16 @@ public final class RadialIconScreen extends Screen {
   }
 
   /** Settings-style tab strip: text, hairlines between, orange underline when picked. */
+  /** Panel border, drawn after the widgets so nothing covers it. */
+  private void drawPanelFrame(GuiGraphicsExtractor graphics) {
+    int right = this.panelX + this.panelW;
+    int bottom = this.panelY + this.panelH;
+    graphics.fill(this.panelX, this.panelY, right, this.panelY + 1, HAIRLINE);
+    graphics.fill(this.panelX, bottom - 1, right, bottom, HAIRLINE);
+    graphics.fill(this.panelX, this.panelY, this.panelX + 1, bottom, HAIRLINE);
+    graphics.fill(right - 1, this.panelY, right, bottom, HAIRLINE);
+  }
+
   private void drawTabs(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
     int hovered = this.tabAt(mouseX, mouseY);
     for (int i = 0; i < this.tabX.length; i++) {
