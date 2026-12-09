@@ -3,6 +3,7 @@ package com.openorigins.client.screen;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
@@ -31,18 +32,43 @@ public class SideTabButton extends AbstractWidget {
     }
   }
 
+  /** Enter and Space pick the focused row, like a vanilla button. */
+  @Override
+  public boolean keyPressed(KeyEvent event) {
+    if (!this.isActive() || !this.isFocused() || !event.isSelection()) {
+      return false;
+    }
+    try {
+      playButtonClickSound(net.minecraft.client.Minecraft.getInstance().getSoundManager());
+    } catch (Throwable ignored) {
+    }
+    if (this.onPressAction != null) {
+      this.onPressAction.run();
+    }
+    return true;
+  }
+
   @Override
   protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
       float partialTick) {
-    boolean hovered = this.isHovered();
+    int x = this.getX();
+    int y = this.getY();
+    int w = this.width;
+    int h = this.height;
     // No instant selected fill: selection is shown by the gliding sidebar
     // box and gold bar only (instant fill is reserved for hover).
-    graphics.fill(this.getX(), this.getY(), this.getX() + this.width, this.getY() + this.height,
-        0x60000000);
+    graphics.fill(x, y, x + w, y + h, 0x60000000);
+    if (this.isFocused()) {
+      // Tab focus needs its own mark: hover and selection alone leave a
+      // keyboard user unable to see where Tab is.
+      graphics.fill(x, y, x + w, y + 1, 0xFFFFFFFF);
+      graphics.fill(x, y + h - 1, x + w, y + h, 0xFFFFFFFF);
+      graphics.fill(x, y, x + 1, y + h, 0xFFFFFFFF);
+      graphics.fill(x + w - 1, y, x + w, y + h, 0xFFFFFFFF);
+    }
     net.minecraft.client.gui.Font font = net.minecraft.client.Minecraft.getInstance().font;
-    graphics.text(font, this.getMessage().getString(), this.getX() + 10,
-        this.getY() + (this.height - 9) / 2,
-        this.selected ? 0xFFFFFFFF : 0xFFCCCCCC);
+    graphics.text(font, this.getMessage().getString(), x + 10, y + (h - 9) / 2,
+        this.selected || this.isFocused() ? 0xFFFFFFFF : 0xFFCCCCCC);
   }
 
   @Override
