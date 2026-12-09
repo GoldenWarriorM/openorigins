@@ -176,15 +176,15 @@ public final class RadialIconScreen extends Screen {
 
     // Contextual row: own-PNG actions on the first tab, the marked toggle on the
     // pack tabs. All of them exist once; the tab only flips visibility.
-    int contextY = this.height - 54;
+    // Own-PNG tab: one footer line, Browse on the left, Open folder on the right.
+    int contextY = this.height - 30;
     int mineW = 150;
-    int mineLeft = this.width / 2 - (mineW * 2 + 8) / 2;
     this.browseButton = this.addRenderableWidget(Button.builder(
         Component.translatable("menu.openorigins.icon_picker.browse"), b -> this.browse())
-        .bounds(mineLeft, contextY, mineW, 20).build());
+        .bounds(18, contextY, mineW, 20).build());
     this.folderButton = this.addRenderableWidget(Button.builder(
         Component.translatable("menu.openorigins.icon_picker.folder"),
-        b -> this.openFolder()).bounds(mineLeft + mineW + 8, contextY, mineW, 20).build());
+        b -> this.openFolder()).bounds(this.width - 18 - mineW, contextY, mineW, 20).build());
     this.uselessButton = this.addRenderableWidget(Button.builder(this.uselessLabel(),
             b -> this.toggleUseless())
         .bounds(18, this.height - 30, 160, 20).build());
@@ -514,9 +514,11 @@ public final class RadialIconScreen extends Screen {
       this.drawGrid(graphics, mouseX, mouseY, cells);
     }
 
-    Component pageText = Component.literal((this.page + 1) + "/" + this.pageCount());
-    graphics.text(this.font, pageText, this.width - 12 - this.font.width(pageText),
-        this.height - 26, TEXT_DIM);
+    if (this.pageCount() > 1) {
+      Component pageText = Component.literal((this.page + 1) + "/" + this.pageCount());
+      graphics.text(this.font, pageText, this.width - 12 - this.font.width(pageText),
+          this.height - 26, TEXT_DIM);
+    }
   }
 
   /** Settings-style tab strip: text, hairlines between, orange underline when picked. */
