@@ -71,7 +71,6 @@ public final class RadialIconScreen extends Screen {
   private int shownRows;
 
   private EditBox searchBox;
-  private int searchW = 360;
   private Button browseButton;
   private Button folderButton;
   private Button uselessButton;
@@ -143,11 +142,16 @@ public final class RadialIconScreen extends Screen {
     this.tabY = this.panelY + 8;
 
     this.layoutTabs();
-    // Search sits centred in its own shaded row, the way the settings screen does it.
-    this.searchW = Math.min(360, this.panelW - 40);
-    this.searchBox = new EditBox(this.font, this.width / 2 - this.searchW / 2,
-        this.panelY + 35, this.searchW, 18,
+    // Same flat search bar as the settings screen: the shade spans the panel
+    // and a borderless field sits inside it, instead of vanilla's black box.
+    int rowTop = this.panelY + 33;
+    ConfigScreen.SearchField search = new ConfigScreen.SearchField(this.font,
+        this.panelX + 9, rowTop + 6, this.panelW - 18, 14,
         Component.translatable("menu.openorigins.icon_picker.pack_search"));
+    search.setRow(this.panelX, this.panelW);
+    search.setHint(Component.translatable("menu.openorigins.icon_picker.pack_search")
+        .withStyle(net.minecraft.ChatFormatting.GRAY));
+    this.searchBox = search;
     this.searchBox.setMaxLength(48);
     this.searchBox.setValue(this.query);
     this.searchBox.setResponder(text -> {
@@ -475,8 +479,7 @@ public final class RadialIconScreen extends Screen {
     graphics.fill(right - 1, this.panelY, right, bottom, HAIRLINE);
     graphics.fill(this.panelX + 8, this.tabY + TAB_H + 4, right - 8, this.tabY + TAB_H + 5,
         HAIRLINE);
-    graphics.fill(this.panelX + 8, this.panelY + 33, right - 8, this.panelY + 55,
-        0x40000000);
+    // No extra shade here: the search field paints its own row.
   }
 
   @Override
