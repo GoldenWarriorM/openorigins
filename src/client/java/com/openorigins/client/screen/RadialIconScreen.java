@@ -144,13 +144,13 @@ public final class RadialIconScreen extends Screen {
     this.layoutTabs();
     // Same flat search bar as the settings screen: the shade spans the panel
     // and a borderless field sits inside it, instead of vanilla's black box.
-    int rowTop = this.panelY + 33;
+    int rowTop = this.panelY + 35;
     ConfigScreen.SearchField search = new ConfigScreen.SearchField(this.font,
-        this.panelX + 9, rowTop + 6, this.panelW - 18, 14,
+        this.panelX + 11, rowTop + 6, this.panelW - 22, 14,
         Component.translatable("menu.openorigins.icon_picker.pack_search"));
-    // Keep the row inside the panel frame: the frame is painted first, so a
-    // full-width row would cover its left and right hairline.
-    search.setRow(this.panelX + 1, this.panelW - 2);
+    // Keep a clear pixel between the row and the panel frame: the frame is
+    // painted first, so a full-width row bleeds into its hairline.
+    search.setRow(this.panelX + 2, this.panelW - 4);
     search.setHint(Component.translatable("menu.openorigins.icon_picker.pack_search")
         .withStyle(net.minecraft.ChatFormatting.GRAY));
     this.searchBox = search;
