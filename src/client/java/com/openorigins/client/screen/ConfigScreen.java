@@ -261,6 +261,9 @@ public class ConfigScreen extends Screen {
       int mouseY, float partialTick) {
     this.drawTabHighlight(graphics, mouseX, mouseY);
     super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    // The tab rows paint their own dark shade, so the accent bar must come
+    // after them or it is dimmed to a brown line.
+    this.drawSelectionBar(graphics);
   }
 
   /**
@@ -440,6 +443,24 @@ public class ConfigScreen extends Screen {
         }
         tabSelY += (sy - tabSelY) * k;
         tabSelH += (sh - tabSelH) * k;
+      }
+    } catch (Throwable ignored) {
+    }
+  }
+
+  /** Gold accent bar of the selected sidebar row, painted over the row shade. */
+  private void drawSelectionBar(net.minecraft.client.gui.GuiGraphicsExtractor graphics) {
+    try {
+      SideTabButton sel = null;
+      if (this.highlightTab != null) {
+        for (int i = 0; i < this.tabButtons.size() && i < this.tabs.length; i++) {
+          if (this.tabs[i] == this.highlightTab) {
+            sel = this.tabButtons.get(i);
+            break;
+          }
+        }
+      }
+      if (sel != null && tabSelH >= 2) {
         graphics.fill(sel.getX(), (int) Math.round(tabSelY), sel.getX() + 2,
             (int) Math.round(tabSelY + tabSelH), 0xFFFFAA00);
       }
