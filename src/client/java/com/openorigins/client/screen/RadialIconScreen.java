@@ -549,8 +549,8 @@ public final class RadialIconScreen extends Screen {
         boolean selected = value == null ? current == null : value.equals(current);
         // Frame and picture share one 28 px box centred on the 30 px cell,
         // otherwise the artwork sits 2 px off against its own highlight.
-        int fx = x;
-        int fy = y;
+        int fx = x + 1;
+        int fy = y + 1;
         int fs = CELL - 2;
         if (index == hovered) {
           graphics.fill(fx, fy, fx + fs, fy + fs, 0x30FFFFFF);
