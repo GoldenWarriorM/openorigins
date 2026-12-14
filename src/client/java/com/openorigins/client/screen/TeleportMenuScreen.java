@@ -30,6 +30,9 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
   /** Same sprite as the reset-to-default buttons in the settings rows. */
   private static final Identifier REFRESH_ICON =
       Identifier.fromNamespaceAndPath("openorigins", "reset");
+  /** Sprite button size: as tall as the capital letters of the label. */
+  private static final int REFRESH_W = 11;
+  private static final int REFRESH_H = 9;
   /** {@code tile} picks one tile out of a pack sprite sheet ({x, y, w, h}), or
    *  null for the whole texture. */
   private record Entry(String labelKey, String label, String command, boolean isTeleport,
@@ -360,24 +363,27 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
    */
   private void buildRefreshButtons() {
     if (this.panelCount > 0) {
+      // Left of the label: the panel touches the right edge, so a button after
+      // the text runs off the screen.
       Component header = Component.translatable("menu.openorigins.homes.title");
       int hw = this.font.width(header);
-      this.addRenderableWidget(refreshButton(this.panelX + this.panelViewW / 2 + hw / 2 + 4,
-          this.panelY - 20, "menu.openorigins.refresh_homes", HomeFetch::refreshNow));
+      this.addRenderableWidget(refreshButton(this.panelX + this.panelViewW / 2 - hw / 2 - 4
+          - REFRESH_W, this.panelY - 16, "menu.openorigins.refresh_homes",
+          HomeFetch::refreshNow));
     }
     Component wheader = Component.translatable("menu.openorigins.worlds.title");
     int ww = this.font.width(wheader);
     this.addRenderableWidget(refreshButton(this.worldPanelX + worldsGridWidth() / 2 + ww / 2 + 4,
-        this.worldPanelY - 20, "menu.openorigins.refresh_worlds",
+        this.worldPanelY - 16, "menu.openorigins.refresh_worlds",
         com.openorigins.client.util.OpenWorldCache::refreshNow));
   }
 
-  /** Reset-style sprite button: same 20x20 look and tooltip as the settings. */
+  /** Reset-style sprite button, one capital letter tall. */
   private net.minecraft.client.gui.components.Button refreshButton(int x, int y, String tooltip,
       Runnable action) {
     net.minecraft.client.gui.components.Button button = SpriteIconButton.builder(
         Component.translatable(tooltip), b -> action.run(), true)
-        .width(20).sprite(REFRESH_ICON, 8, 8).withTootip().build();
+        .size(REFRESH_W, REFRESH_H).sprite(REFRESH_ICON, 8, 8).withTootip().build();
     button.setX(x);
     button.setY(y);
     return button;
