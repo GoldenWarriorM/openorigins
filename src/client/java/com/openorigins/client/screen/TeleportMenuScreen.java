@@ -347,6 +347,25 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     }
     this.buildHomePanel();
     this.buildWorldPanel();
+    this.buildRefreshButtons();
+  }
+
+  /** Manual refresh buttons: the only way to reload the caches in manual mode. */
+  private void buildRefreshButtons() {
+    if (com.openorigins.client.OpenOriginsConfig.getInstance().getHomeParseMode()
+        != com.openorigins.client.OpenOriginsConfig.HomeParseMode.MANUAL) {
+      return;
+    }
+    int w = 100;
+    int x = Math.max(10, this.width - w - 10);
+    int y = this.height - 56;
+    this.addRenderableWidget(Button.builder(
+        Component.translatable("menu.openorigins.refresh_homes"),
+        b -> HomeFetch.refreshNow()).bounds(x, y, w, 16).build());
+    this.addRenderableWidget(Button.builder(
+        Component.translatable("menu.openorigins.refresh_worlds"),
+        b -> com.openorigins.client.util.OpenWorldCache.refreshNow())
+        .bounds(x, y + 18, w, 16).build());
   }
 
   private void buildHomePanel() {
@@ -1134,6 +1153,9 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     if (this.minecraft != null) {
       this.minecraft.gui.setScreen(null);
     }
+    // A fetch armed for this menu stops with it: the server chest and the
+    // inventory swap it causes must not outlive the screen the player closed.
+    HomeFetch.onMenuClosed();
     // Any screen blocks a background fetch, so the panel cannot refresh the
     // world timers it drew as "..." while it was open: ask once we are out.
     com.openorigins.client.util.OpenWorldCache.ensureWorlds();

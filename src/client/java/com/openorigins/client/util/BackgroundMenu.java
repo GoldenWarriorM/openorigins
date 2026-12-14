@@ -356,11 +356,54 @@ public final class BackgroundMenu {
     return state.isCaptured() && m != null && m == menu;
   }
 
+  private static com.openorigins.client.OpenOriginsConfig.HomeParseMode parseMode() {
+    try {
+      return com.openorigins.client.OpenOriginsConfig.getInstance().getHomeParseMode();
+    } catch (Throwable t) {
+      return com.openorigins.client.OpenOriginsConfig.HomeParseMode.MENU_ONLY;
+    }
+  }
+
+  /** Our own teleport menu is on screen right now. */
+  public static boolean isOwnMenuOpen() {
+    try {
+      Minecraft mc = Minecraft.getInstance();
+      return mc != null && mc.gui != null
+          && mc.gui.screen() instanceof com.openorigins.client.screen.HomePanelHost;
+    } catch (Throwable t) {
+      return false;
+    }
+  }
+
   /** @return false if a fetch is already in flight or the moment is unsafe. */
   public static synchronized boolean tryArm(String command) {
+    return tryArm(command, false);
+  }
+
+  /**
+   * A refresh or teleport the player asked for. Allowed in every parse mode,
+   * including manual, where nothing else may start a fetch.
+   */
+  public static synchronized boolean tryArmExplicit(String command) {
+    return tryArm(command, true);
+  }
+
+  /**
+   * Mode gate. BACKGROUND keeps the old rule (never with a screen open);
+   * MENU_ONLY and MANUAL only allow a fetch while our own menu is open, so the
+   * player watches the chest the server opens for it.
+   */
+  private static synchronized boolean tryArm(String command, boolean explicit) {
     long now = System.currentTimeMillis();
+    com.openorigins.client.OpenOriginsConfig.HomeParseMode mode = parseMode();
+    boolean screenBlocked = mode == com.openorigins.client.OpenOriginsConfig.HomeParseMode.BACKGROUND
+        ? screenOpen() : !isOwnMenuOpen();
     String refusal = state.armRefusal(now, com.openorigins.client.ConnectionUtil.isConnected(),
-        screenOpen(), inDeadZone());
+        screenBlocked, inDeadZone());
+    if (refusal == null
+        && mode == com.openorigins.client.OpenOriginsConfig.HomeParseMode.MANUAL && !explicit) {
+      refusal = "manual mode";
+    }
     if (refusal != null) {
       if (!state.isArmed() && now - lastTryArmLogMs > 15000) {
         lastTryArmLogMs = now;
@@ -863,10 +906,26 @@ public final class BackgroundMenu {
   }
 
   /** Force-closes on timeout. Call from client tick. */
+  /**
+   * Our menu closed: drop a fetch that only runs for the open menu. A world
+   * teleport click waits for its own answer and is left alone.
+   */
+  public static synchronized void cancelForClosedMenu() {
+    if (!state.isArmed()
+        || parseMode() != com.openorigins.client.OpenOriginsConfig.HomeParseMode.MENU_ONLY
+        || isOwnMenuOpen() || pendingTeleport != null) {
+      return;
+    }
+    com.openorigins.client.util.DebugLog.info("[bgmenu] menu closed, cancelling '{}'",
+        state.inFlightCommand());
+    finish();
+  }
+
   public static synchronized void tick() {
     long now = System.currentTimeMillis();
     flushQueuedMenuCommand(now);
     flushQueuedUserCommand(now);
+    cancelForClosedMenu();
     if (!state.isArmed()) {
       return;
     }

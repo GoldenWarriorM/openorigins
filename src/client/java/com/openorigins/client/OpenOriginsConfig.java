@@ -20,6 +20,20 @@ public final class OpenOriginsConfig {
     ON, HIDDEN, OFF
   }
 
+  /**
+   * How the homes and worlds data is read from the server menus. The server
+   * opens a chest for these menus and clears the player's inventory while it
+   * renders, so a fetch the player did not ask for is visible now.
+   */
+  public enum HomeParseMode {
+    /** Silent fetch at any moment (the old way, kept for comparison). */
+    BACKGROUND,
+    /** Only while our own menu is open; closing the menu cancels the fetch. */
+    MENU_ONLY,
+    /** Only when the player presses a refresh button in the teleport menu. */
+    MANUAL
+  }
+
   private static final java.util.List<String> DEFAULT_SERVERS = java.util.List.of(
       "play.originrealms.com",
       "tcpshield.originrealms.com",
@@ -50,6 +64,8 @@ public final class OpenOriginsConfig {
   /** Click the server's "Expand View" button in /ah for the player. */
   private boolean ahAutoExpand = false;
   private RadialFill radialFill = RadialFill.ON;
+  /** New default: fetch only while our menu is open, never in the background. */
+  private HomeParseMode homeParseMode = HomeParseMode.MENU_ONLY;
   /** Server command limiter window for our background fetches. Raising it is
    *  always safe; low values feel snappier but can trip the server anti-spam. */
   private int commandGapMs = 250;
@@ -211,6 +227,14 @@ public final class OpenOriginsConfig {
         } catch (NumberFormatException ignored) {
         }
       }
+      String parseMode = props.getProperty("homes.parse.mode");
+      if (parseMode != null) {
+        try {
+          homeParseMode = HomeParseMode.valueOf(
+              parseMode.trim().toUpperCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException ignored) {
+        }
+      }
     } catch (IOException ignored) {
     }
     if (needSave) {
@@ -242,6 +266,7 @@ public final class OpenOriginsConfig {
     props.setProperty("ui.pause.config.button", Boolean.toString(pauseConfigButton));
     props.setProperty("ah.auto.expand", Boolean.toString(ahAutoExpand));
     props.setProperty("menu.radial.fill", radialFill.name());
+    props.setProperty("homes.parse.mode", homeParseMode.name());
     props.setProperty("bgmenu.command.gap.ms", Integer.toString(commandGapMs));
     try {
       Files.createDirectories(configPath().getParent());
@@ -338,6 +363,23 @@ public final class OpenOriginsConfig {
   public synchronized void setRadialFill(RadialFill v) {
     radialFill = v == null ? RadialFill.ON : v;
     save();
+  }
+
+  public synchronized HomeParseMode getHomeParseMode() {
+    return homeParseMode;
+  }
+
+  public synchronized void setHomeParseMode(HomeParseMode v) {
+    homeParseMode = v == null ? HomeParseMode.MENU_ONLY : v;
+    save();
+  }
+
+  /** Background -> while open -> manual -> background. */
+  public synchronized HomeParseMode cycleHomeParseMode() {
+    HomeParseMode[] values = HomeParseMode.values();
+    homeParseMode = values[(homeParseMode.ordinal() + 1) % values.length];
+    save();
+    return homeParseMode;
   }
 
   /** On -> hidden -> off -> on. */
@@ -550,6 +592,7 @@ public final class OpenOriginsConfig {
     pauseConfigButton = true;
     ahAutoExpand = false;
     radialFill = RadialFill.ON;
+    homeParseMode = HomeParseMode.MENU_ONLY;
     commandGapMs = 250;
     save();
   }

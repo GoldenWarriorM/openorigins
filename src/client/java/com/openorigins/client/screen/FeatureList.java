@@ -483,6 +483,25 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
             () -> OpenOriginsConfig.getInstance().setAhAutoExpand(
                 !OpenOriginsConfig.getInstance().isAhAutoExpand()),
             true, v -> OpenOriginsConfig.getInstance().setAhAutoExpand(v)));
+        CycleRow parseRow = new CycleRow(this, "config.openorigins.homes_parse",
+            "config.openorigins.homes_parse_hint",
+            () -> net.minecraft.network.chat.Component.translatable(
+                "config.openorigins.homes_parse."
+                    + OpenOriginsConfig.getInstance().getHomeParseMode().name()
+                        .toLowerCase(java.util.Locale.ROOT)).getString(),
+            () -> OpenOriginsConfig.getInstance().cycleHomeParseMode(),
+            () -> OpenOriginsConfig.getInstance().setHomeParseMode(
+                OpenOriginsConfig.HomeParseMode.MENU_ONLY),
+            () -> OpenOriginsConfig.getInstance().getHomeParseMode()
+                == OpenOriginsConfig.HomeParseMode.MENU_ONLY);
+        // Orange warns about the old mode (the chest and inventory swap are
+        // visible), green is the safe default, red needs the refresh buttons.
+        parseRow.withValueStyle(() -> switch (OpenOriginsConfig.getInstance().getHomeParseMode()) {
+          case BACKGROUND -> net.minecraft.ChatFormatting.GOLD;
+          case MENU_ONLY -> net.minecraft.ChatFormatting.GREEN;
+          case MANUAL -> net.minecraft.ChatFormatting.RED;
+        });
+        out.add(parseRow);
         out.add(new StepperRow(this, "config.openorigins.max_slots",
             "config.openorigins.capacity_hint",
             () -> OpenOriginsConfig.getInstance().getHomeCapacity(),

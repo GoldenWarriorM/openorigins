@@ -43,6 +43,22 @@ public final class HomeFetch {
     lastFetchMs = 0L;
   }
 
+  /**
+   * Refresh button in our menu. Works in every parse mode: the player asked
+   * for it, so manual mode still fetches.
+   */
+  public static void refreshNow() {
+    lastFetchMs = 0L;
+    if (BackgroundMenu.tryArmExplicit("homes")) {
+      lastFetchMs = System.currentTimeMillis();
+    }
+  }
+
+  /** Our menu closed: cancel a fetch that only runs while it is open. */
+  public static void onMenuClosed() {
+    BackgroundMenu.cancelForClosedMenu();
+  }
+
   public static boolean isArmed() {
     return BackgroundMenu.isArmed();
   }

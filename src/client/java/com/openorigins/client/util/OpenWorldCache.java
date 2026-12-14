@@ -214,7 +214,7 @@ public final class OpenWorldCache {
     if (color == null || com.openorigins.client.util.BackgroundMenu.isArmed()) {
       return;
     }
-    if (!com.openorigins.client.util.BackgroundMenu.tryArm("navigator worlds")) {
+    if (!com.openorigins.client.util.BackgroundMenu.tryArmExplicit("navigator worlds")) {
       long now = System.currentTimeMillis();
       if (now - lastWaitLogMs > 5000L) {
         lastWaitLogMs = now;
@@ -229,6 +229,14 @@ public final class OpenWorldCache {
     com.openorigins.client.util.BackgroundMenu.setPendingTeleport(color);
     lastAttempt = System.currentTimeMillis();
     com.openorigins.client.util.DebugLog.info("[worlds] teleport to {} requested", color);
+  }
+
+  /** Refresh button in our menu: works in every parse mode. */
+  public static void refreshNow() {
+    lastAttempt = 0L;
+    if (BackgroundMenu.tryArmExplicit("navigator worlds")) {
+      lastAttempt = System.currentTimeMillis();
+    }
   }
 
   /** Silent background fetch via the server open-world menu. */
