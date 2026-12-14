@@ -396,8 +396,11 @@ public final class BackgroundMenu {
   private static synchronized boolean tryArm(String command, boolean explicit) {
     long now = System.currentTimeMillis();
     com.openorigins.client.OpenOriginsConfig.HomeParseMode mode = parseMode();
-    boolean screenBlocked = mode == com.openorigins.client.OpenOriginsConfig.HomeParseMode.BACKGROUND
-        ? screenOpen() : !isOwnMenuOpen();
+    // An explicit request (refresh button, world click) skips the rule: the
+    // player asked for it and the answer is what they are waiting on.
+    boolean screenBlocked = !explicit && (mode
+        == com.openorigins.client.OpenOriginsConfig.HomeParseMode.BACKGROUND
+        ? screenOpen() : !isOwnMenuOpen());
     String refusal = state.armRefusal(now, com.openorigins.client.ConnectionUtil.isConnected(),
         screenBlocked, inDeadZone());
     if (refusal == null

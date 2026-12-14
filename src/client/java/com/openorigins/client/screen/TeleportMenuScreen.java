@@ -12,6 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.SpriteIconButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.InputWithModifiers;
@@ -26,6 +27,9 @@ import net.minecraft.resources.Identifier;
  * The radial part renders instantly; the homes section fills in async.
  */
 public class TeleportMenuScreen extends Screen implements HomePanelHost {
+  /** Same sprite as the reset-to-default buttons in the settings rows. */
+  private static final Identifier REFRESH_ICON =
+      Identifier.fromNamespaceAndPath("openorigins", "reset");
   /** {@code tile} picks one tile out of a pack sprite sheet ({x, y, w, h}), or
    *  null for the whole texture. */
   private record Entry(String labelKey, String label, String command, boolean isTeleport,
@@ -350,22 +354,39 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     this.buildRefreshButtons();
   }
 
-  /** Manual refresh buttons: the only way to reload the caches in manual mode. */
+  /**
+   * Refresh buttons: the reset sprite from the settings rows, one beside each
+   * panel header. Always drawn, so a fetch can be asked for in every mode.
+   */
   private void buildRefreshButtons() {
-    if (com.openorigins.client.OpenOriginsConfig.getInstance().getHomeParseMode()
-        != com.openorigins.client.OpenOriginsConfig.HomeParseMode.MANUAL) {
-      return;
+    if (this.panelCount > 0) {
+      Component header = Component.translatable("menu.openorigins.homes.title");
+      int hw = this.font.width(header);
+      this.addRenderableWidget(refreshButton(this.panelX + this.panelViewW / 2 + hw / 2 + 4,
+          this.panelY - 20, "menu.openorigins.refresh_homes", HomeFetch::refreshNow));
     }
-    int w = 100;
-    int x = Math.max(10, this.width - w - 10);
-    int y = this.height - 56;
-    this.addRenderableWidget(Button.builder(
-        Component.translatable("menu.openorigins.refresh_homes"),
-        b -> HomeFetch.refreshNow()).bounds(x, y, w, 16).build());
-    this.addRenderableWidget(Button.builder(
-        Component.translatable("menu.openorigins.refresh_worlds"),
-        b -> com.openorigins.client.util.OpenWorldCache.refreshNow())
-        .bounds(x, y + 18, w, 16).build());
+    Component wheader = Component.translatable("menu.openorigins.worlds.title");
+    int ww = this.font.width(wheader);
+    this.addRenderableWidget(refreshButton(this.worldPanelX + worldsGridWidth() / 2 + ww / 2 + 4,
+        this.worldPanelY - 20, "menu.openorigins.refresh_worlds",
+        com.openorigins.client.util.OpenWorldCache::refreshNow));
+  }
+
+  /** Reset-style sprite button: same 20x20 look and tooltip as the settings. */
+  private net.minecraft.client.gui.components.Button refreshButton(int x, int y, String tooltip,
+      Runnable action) {
+    net.minecraft.client.gui.components.Button button = SpriteIconButton.builder(
+        Component.translatable(tooltip), b -> action.run(), true)
+        .width(20).sprite(REFRESH_ICON, 8, 8).withTootip().build();
+    button.setX(x);
+    button.setY(y);
+    return button;
+  }
+
+  /** Grid width of the worlds panel: one column until four worlds are known. */
+  private int worldsGridWidth() {
+    int cols = Math.min(2, (Math.max(1, this.worldPanelCount) + 2) / 3);
+    return cols * (HOME_ICON + HOME_GAP) - HOME_GAP;
   }
 
   private void buildHomePanel() {
@@ -561,6 +582,10 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
 
   private void buildWorldPanel() {
     this.worldPanelCount = 0;
+    // Default spot for the header and its refresh button: they stay on screen
+    // even before the first answer, so the fetch can be asked for.
+    this.worldPanelX = 10;
+    this.worldPanelY = Math.max(48, (this.height - 120) / 2);
     java.util.List<com.openorigins.client.util.OpenWorldCache.WorldEntry> worlds =
         com.openorigins.client.util.OpenWorldCache.worlds();
     if (worlds.isEmpty()) {
@@ -696,14 +721,10 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
           this.panelY - 16, 0xFFFFFFFF);
       this.drawHomeScrollbar(extractor, mouseX, mouseY);
     }
-    if (this.worldPanelCount > 0) {
-      Component wheader = Component.translatable("menu.openorigins.worlds.title");
-      int hww = this.font.width(wheader);
-      int wcols = Math.min(2, (this.worldPanelCount + 2) / 3);
-      int wgridW = wcols * (HOME_ICON + HOME_GAP) - HOME_GAP;
-      extractor.text(this.font, wheader, this.worldPanelX + wgridW / 2 - hww / 2,
-          this.worldPanelY - 16, 0xFFFFFFFF);
-    }
+    Component wheader = Component.translatable("menu.openorigins.worlds.title");
+    int hww = this.font.width(wheader);
+    extractor.text(this.font, wheader,
+        this.worldPanelX + worldsGridWidth() / 2 - hww / 2, this.worldPanelY - 16, 0xFFFFFFFF);
     Component status = this.statusLine();
     if (status != null) {
       extractor.text(this.font, status, 10, this.height - 16, 0xFFAAAAAA);
