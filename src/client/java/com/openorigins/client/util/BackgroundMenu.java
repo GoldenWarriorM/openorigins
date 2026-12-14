@@ -389,6 +389,15 @@ public final class BackgroundMenu {
   }
 
   /**
+   * Only the homes and worlds menus make the server open a chest and clear the
+   * inventory. Every other fetch (streaks, badges...) is safe in the
+   * background, so the parse setting never touches it.
+   */
+  private static boolean parseGated(String command) {
+    return "homes".equals(command) || "navigator worlds".equals(command);
+  }
+
+  /**
    * Mode gate. BACKGROUND keeps the old rule (never with a screen open);
    * MENU_ONLY and MANUAL only allow a fetch while our own menu is open, so the
    * player watches the chest the server opens for it.
@@ -396,14 +405,16 @@ public final class BackgroundMenu {
   private static synchronized boolean tryArm(String command, boolean explicit) {
     long now = System.currentTimeMillis();
     com.openorigins.client.OpenOriginsConfig.HomeParseMode mode = parseMode();
+    boolean gated = parseGated(command);
     // An explicit request (refresh button, world click) skips the rule: the
     // player asked for it and the answer is what they are waiting on.
-    boolean screenBlocked = !explicit && (mode
-        == com.openorigins.client.OpenOriginsConfig.HomeParseMode.BACKGROUND
-        ? screenOpen() : !isOwnMenuOpen());
+    boolean screenBlocked = !explicit && (gated
+        ? (mode == com.openorigins.client.OpenOriginsConfig.HomeParseMode.BACKGROUND
+            ? screenOpen() : !isOwnMenuOpen())
+        : screenOpen());
     String refusal = state.armRefusal(now, com.openorigins.client.ConnectionUtil.isConnected(),
         screenBlocked, inDeadZone());
-    if (refusal == null
+    if (refusal == null && gated
         && mode == com.openorigins.client.OpenOriginsConfig.HomeParseMode.MANUAL && !explicit) {
       refusal = "manual mode";
     }
@@ -916,7 +927,8 @@ public final class BackgroundMenu {
   public static synchronized void cancelForClosedMenu() {
     if (!state.isArmed()
         || parseMode() != com.openorigins.client.OpenOriginsConfig.HomeParseMode.MENU_ONLY
-        || isOwnMenuOpen() || pendingTeleport != null) {
+        || isOwnMenuOpen() || pendingTeleport != null
+        || !parseGated(state.inFlightCommand())) {
       return;
     }
     com.openorigins.client.util.DebugLog.info("[bgmenu] menu closed, cancelling '{}'",
