@@ -64,8 +64,8 @@ public final class OpenOriginsConfig {
   /** Click the server's "Expand View" button in /ah for the player. */
   private boolean ahAutoExpand = false;
   private RadialFill radialFill = RadialFill.ON;
-  /** New default: fetch only while our menu is open, never in the background. */
-  private HomeParseMode homeParseMode = HomeParseMode.MENU_ONLY;
+  /** Default: the old background fetch, as it was before the setting existed. */
+  private HomeParseMode homeParseMode = HomeParseMode.BACKGROUND;
   /** Server command limiter window for our background fetches. Raising it is
    *  always safe; low values feel snappier but can trip the server anti-spam. */
   private int commandGapMs = 250;
@@ -370,7 +370,7 @@ public final class OpenOriginsConfig {
   }
 
   public synchronized void setHomeParseMode(HomeParseMode v) {
-    homeParseMode = v == null ? HomeParseMode.MENU_ONLY : v;
+    homeParseMode = v == null ? HomeParseMode.BACKGROUND : v;
     save();
   }
 
@@ -592,7 +592,7 @@ public final class OpenOriginsConfig {
     pauseConfigButton = true;
     ahAutoExpand = false;
     radialFill = RadialFill.ON;
-    homeParseMode = HomeParseMode.MENU_ONLY;
+    homeParseMode = HomeParseMode.BACKGROUND;
     commandGapMs = 250;
     save();
   }

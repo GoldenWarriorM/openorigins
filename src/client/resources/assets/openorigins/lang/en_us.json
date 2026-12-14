@@ -22,7 +22,7 @@
   "config.openorigins.ah_auto_expand_hint": "Clicks the server's Expand View button in the auction house for you, so the wide list opens at once.",
   "config.openorigins.homes_parse": "Homes and worlds refresh",
   "config.openorigins.homes_parse_hint": "How the mod reads /homes and /world. Background: any time. While open: only with the teleport menu open, and closing it cancels the fetch. Manual: only with the refresh buttons.",
-  "config.openorigins.homes_parse.background": "Background (old)",
+  "config.openorigins.homes_parse.background": "Background",
   "config.openorigins.homes_parse.menu_only": "While open",
   "config.openorigins.homes_parse.manual": "Manual only",
   "config.openorigins.max_slots": "Max home slots",

@@ -491,14 +491,14 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
                         .toLowerCase(java.util.Locale.ROOT)).getString(),
             () -> OpenOriginsConfig.getInstance().cycleHomeParseMode(),
             () -> OpenOriginsConfig.getInstance().setHomeParseMode(
-                OpenOriginsConfig.HomeParseMode.MENU_ONLY),
+                OpenOriginsConfig.HomeParseMode.BACKGROUND),
             () -> OpenOriginsConfig.getInstance().getHomeParseMode()
-                == OpenOriginsConfig.HomeParseMode.MENU_ONLY);
-        // Orange warns about the old mode (the chest and inventory swap are
-        // visible), green is the safe default, red needs the refresh buttons.
+                == OpenOriginsConfig.HomeParseMode.BACKGROUND);
+        // Same colours as the on/off switches: green default, amber middle,
+        // red needs the refresh buttons.
         parseRow.withValueStyle(() -> switch (OpenOriginsConfig.getInstance().getHomeParseMode()) {
-          case BACKGROUND -> net.minecraft.ChatFormatting.GOLD;
-          case MENU_ONLY -> net.minecraft.ChatFormatting.GREEN;
+          case BACKGROUND -> net.minecraft.ChatFormatting.GREEN;
+          case MENU_ONLY -> net.minecraft.ChatFormatting.GOLD;
           case MANUAL -> net.minecraft.ChatFormatting.RED;
         });
         out.add(parseRow);
