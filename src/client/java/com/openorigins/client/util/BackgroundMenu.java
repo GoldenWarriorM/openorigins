@@ -427,6 +427,9 @@ public final class BackgroundMenu {
       return false;
     }
     state.arm(command, now);
+    // Keep a copy of the inventory: the server sends empty stacks for the
+    // player-inventory slots of its menu, which blanks the hotbar and hands.
+    com.openorigins.client.util.InventoryKeep.snapshot();
     menu = null;
     contentPackets = 0;
     lastTopSig = null;
@@ -727,6 +730,7 @@ public final class BackgroundMenu {
     } catch (Throwable t) {
       com.openorigins.client.util.DebugLog.warn("[bgmenu] content failed: {}", t.toString());
     }
+    com.openorigins.client.util.InventoryKeep.restore();
   }
 
   private static void logMismatchThrottled(int containerId) {
@@ -753,6 +757,7 @@ public final class BackgroundMenu {
     } catch (Throwable t) {
       com.openorigins.client.util.DebugLog.warn("[bgmenu] slot failed: {}", t.toString());
     }
+    com.openorigins.client.util.InventoryKeep.restore();
   }
 
   public static void setPendingTeleport(String worldColor) {

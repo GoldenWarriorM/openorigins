@@ -18,6 +18,46 @@ import net.minecraft.world.item.ItemStack;
 public final class InventoryKeep {
   private InventoryKeep() {}
 
+  /** Inventory as it was when the fetch armed, index 0..40. */
+  private static ItemStack[] saved;
+
+  /** Copies the inventory before the server's menu can empty it. */
+  public static synchronized void snapshot() {
+    Minecraft mc = Minecraft.getInstance();
+    if (mc == null || mc.player == null) {
+      saved = null;
+      return;
+    }
+    saved = new ItemStack[41];
+    for (int i = 0; i < saved.length; i++) {
+      ItemStack stack = mc.player.getInventory().getItem(i);
+      saved[i] = stack == null ? ItemStack.EMPTY : stack.copy();
+    }
+  }
+
+  /**
+   * Puts back what the server's menu content emptied. The server sends empty
+   * stacks for the player-inventory slots of its menu, and those slots write
+   * straight into the real inventory: that is what blanks the hotbar and the
+   * hands. Slots the packet fills with real items are left alone.
+   */
+  public static synchronized void restore() {
+    ItemStack[] kept = saved;
+    if (kept == null) {
+      return;
+    }
+    Minecraft mc = Minecraft.getInstance();
+    if (mc == null || mc.player == null) {
+      return;
+    }
+    for (int i = 0; i < kept.length; i++) {
+      ItemStack current = mc.player.getInventory().getItem(i);
+      if ((current == null || current.isEmpty()) && kept[i] != null && !kept[i].isEmpty()) {
+        mc.player.getInventory().setItem(i, kept[i].copy());
+      }
+    }
+  }
+
   /** Arm state is the only signal: the clear only comes for our own fetch. */
   private static boolean active() {
     return BackgroundMenu.isArmed();
