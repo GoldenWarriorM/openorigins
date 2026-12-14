@@ -30,11 +30,11 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
   /** Same sprite as the reset-to-default buttons in the settings rows. */
   private static final Identifier REFRESH_ICON =
       Identifier.fromNamespaceAndPath("openorigins", "reset");
-  /** Sprite button size: larger than the label's capitals, well under 20x20. */
+  /** Sprite button size: square, well under the settings' 20x20. */
   private static final int REFRESH_W = 15;
-  private static final int REFRESH_H = 13;
+  private static final int REFRESH_H = 15;
   /** Keeps a refresh button centred on its header line. */
-  private static final int REFRESH_Y_OFFSET = 18;
+  private static final int REFRESH_Y_OFFSET = 19;
   /** {@code tile} picks one tile out of a pack sprite sheet ({x, y, w, h}), or
    *  null for the whole texture. */
   private record Entry(String labelKey, String label, String command, boolean isTeleport,
