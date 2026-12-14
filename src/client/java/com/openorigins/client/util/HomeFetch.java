@@ -54,11 +54,6 @@ public final class HomeFetch {
     }
   }
 
-  /** Our menu closed: cancel a fetch that only runs while it is open. */
-  public static void onMenuClosed() {
-    BackgroundMenu.cancelForClosedMenu();
-  }
-
   public static boolean isArmed() {
     return BackgroundMenu.isArmed();
   }

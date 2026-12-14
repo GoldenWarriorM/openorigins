@@ -383,10 +383,9 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
         com.openorigins.client.util.OpenWorldCache::refreshNow));
   }
 
-  /** Reset-style sprite button, one capital letter tall. */
-  private net.minecraft.client.gui.components.Button refreshButton(int x, int y, String tooltip,
-      Runnable action) {
-    net.minecraft.client.gui.components.Button button = SpriteIconButton.builder(
+  /** Reset-style sprite button: same look as the settings rows, 14x14. */
+  private Button refreshButton(int x, int y, String tooltip, Runnable action) {
+    Button button = SpriteIconButton.builder(
         Component.translatable(tooltip), b -> action.run(), true)
         .size(REFRESH_W, REFRESH_H).sprite(REFRESH_ICON, 8, 8).withTootip().build();
     button.setX(x);
@@ -1187,7 +1186,7 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     }
     // A fetch armed for this menu stops with it: the server chest and the
     // inventory swap it causes must not outlive the screen the player closed.
-    HomeFetch.onMenuClosed();
+    com.openorigins.client.util.BackgroundMenu.cancelForClosedMenu();
     // Any screen blocks a background fetch, so the panel cannot refresh the
     // world timers it drew as "..." while it was open: ask once we are out.
     com.openorigins.client.util.OpenWorldCache.ensureWorlds();
