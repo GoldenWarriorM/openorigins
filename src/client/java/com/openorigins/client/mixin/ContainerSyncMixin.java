@@ -49,6 +49,21 @@ public abstract class ContainerSyncMixin {
     }
   }
 
+  /**
+   * The server empties the inventory while it draws the homes and worlds
+   * menus. Drop that clear: the HUD and the hands keep their items, while the
+   * menu's own slots (the ones the player sees) stay empty as the server sent
+   * them. The full content comes back when the window closes.
+   */
+  @Inject(method = "handleContainerContent", at = @At("HEAD"), cancellable = true)
+  private void openorigins$keepInventory(ClientboundContainerSetContentPacket packet,
+      CallbackInfo ci) {
+    if (packet.containerId() == 0
+        && com.openorigins.client.util.InventoryKeep.keepContent(packet.items())) {
+      ci.cancel();
+    }
+  }
+
   @Inject(method = "handleContainerContent", at = @At("TAIL"))
   private void openorigins$onContent(ClientboundContainerSetContentPacket packet, CallbackInfo ci) {
     com.openorigins.client.util.BackgroundMenu.routeContent(
@@ -68,6 +83,14 @@ public abstract class ContainerSyncMixin {
       net.minecraft.network.protocol.game.ClientboundContainerClosePacket packet, CallbackInfo ci) {
     com.openorigins.client.util.BadgerCache.noteServerClose(packet.getContainerId());
     com.openorigins.client.util.BackgroundMenu.noteServerClose(packet.getContainerId());
+  }
+
+  @Inject(method = "handleContainerSetSlot", at = @At("HEAD"), cancellable = true)
+  private void openorigins$keepSlot(ClientboundContainerSetSlotPacket packet, CallbackInfo ci) {
+    if (packet.getContainerId() == 0
+        && com.openorigins.client.util.InventoryKeep.keepSlot(packet.getSlot(), packet.getItem())) {
+      ci.cancel();
+    }
   }
 
   @Inject(method = "handleContainerSetSlot", at = @At("TAIL"))
@@ -100,6 +123,15 @@ public abstract class ContainerSyncMixin {
       net.minecraft.network.protocol.game.ClientboundSetCursorItemPacket packet, CallbackInfo ci) {
     com.openorigins.client.util.HelmetCosmeticTracker.offerReal(packet.contents(), true);
     com.openorigins.client.util.HelmetCosmeticTracker.noteCursor(packet.contents());
+  }
+
+  @Inject(method = "handleSetPlayerInventory", at = @At("HEAD"), cancellable = true)
+  private void openorigins$keepPlayerInventory(
+      net.minecraft.network.protocol.game.ClientboundSetPlayerInventoryPacket packet,
+      CallbackInfo ci) {
+    if (com.openorigins.client.util.InventoryKeep.keepSlot(packet.slot(), packet.contents())) {
+      ci.cancel();
+    }
   }
 
   @Inject(method = "handleSetPlayerInventory", at = @At("TAIL"))
