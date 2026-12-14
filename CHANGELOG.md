@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.1.0-beta3] — 2026-12-14
+
+> Beta: features marked *Experimental* are still being worked on. Expect bugs and crashes.
+
+## Added
+
+- **Homes and worlds refresh**: a new setting with three modes. `Background` fetches
+  at any time. `While open` fetches only with the teleport menu open, and cancels the
+  request when you close it. `Manual only` waits for the refresh buttons.
+- **Teleport menu**: refresh buttons beside the `Homes` and `Worlds` titles.
+
+## Fixed
+
+- **Homes and worlds**: the held item, the hotbar and the HUD no longer go empty
+  while these menus are read.
+
 ## [2.1.0-beta2] — 2026-12-09
 
 > Beta: features marked *Experimental* are still being worked on. Expect bugs and crashes.
