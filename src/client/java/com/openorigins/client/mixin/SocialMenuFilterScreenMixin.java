@@ -24,20 +24,6 @@ public abstract class SocialMenuFilterScreenMixin {
   }
 
   @Redirect(
-      method = "updateServerLabel",
-      at = @At(
-          value = "INVOKE",
-          target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;getOnlinePlayers()Ljava/util/Collection;"),
-      require = 0)
-  private Collection<PlayerInfo> openorigins$filterOnlinePlayers(ClientPacketListener listener) {
-    Collection<PlayerInfo> all = listener.getOnlinePlayers();
-    if (!openorigins$active()) {
-      return all;
-    }
-    return all.stream().filter(PlayerFilterHelper::isRealPlayer).toList();
-  }
-
-  @Redirect(
       method = "showPage",
       at = @At(
           value = "INVOKE",

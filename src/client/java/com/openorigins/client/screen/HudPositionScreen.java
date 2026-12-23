@@ -182,8 +182,10 @@ public class HudPositionScreen extends Screen {
   }
 
   @Override
-  public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-      float partialTick) {
+  public void extractRenderState(GuiGraphicsExtractor graphics) {
+    int mouseX = graphics.mouseX();
+    int mouseY = graphics.mouseY();
+    float partialTick = graphics.partialTicks();
     Minecraft mc = Minecraft.getInstance();
     if (mc != null) {
       Font font = mc.font;
@@ -210,7 +212,7 @@ public class HudPositionScreen extends Screen {
       drawDot(graphics, p[0], p[1], 0xFFFFFFFF);
       drawLine(graphics, a[0], a[1], p[0], p[1]);
     }
-    super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    super.extractRenderState(graphics);
   }
 
   private static void drawDot(GuiGraphicsExtractor graphics, int x, int y, int color) {

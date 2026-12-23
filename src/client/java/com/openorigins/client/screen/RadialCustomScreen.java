@@ -202,8 +202,7 @@ public final class RadialCustomScreen extends Screen {
    * dark overlay would dim the fields and their labels.
    */
   @Override
-  public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-      float partialTick) {
+  public void extractBackground(GuiGraphicsExtractor graphics) {
     this.extractTransparentBackground(graphics);
     int right = this.panelX + W;
     int bottom = this.panelY + this.panelH;
@@ -217,9 +216,11 @@ public final class RadialCustomScreen extends Screen {
   }
 
   @Override
-  public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-      float partialTick) {
-    super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+  public void extractRenderState(GuiGraphicsExtractor graphics) {
+    int mouseX = graphics.mouseX();
+    int mouseY = graphics.mouseY();
+    float partialTick = graphics.partialTicks();
+    super.extractRenderState(graphics);
 
     int edge = 0x40FFFFFF;
     Component title = this.getTitle();

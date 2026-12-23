@@ -7,7 +7,6 @@ import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 
 /** 16x16 texture toggle for the emoji box (same texture adhere as original). */
 public class OaEmojiToggle implements Renderable, GuiEventListener, NarratableEntry {
@@ -23,7 +22,9 @@ public class OaEmojiToggle implements Renderable, GuiEventListener, NarratableEn
   }
 
   @Override
-  public void extractRenderState(GuiGraphicsExtractor gfx, int mouseX, int mouseY, float partialTick) {
+  public void extractRenderState(GuiGraphicsExtractor gfx) {
+    int mouseX = gfx.mouseX();
+    int mouseY = gfx.mouseY();
     com.openorigins.client.util.VersionCompat.blit(gfx, OaEmojiPanel.TEX, x, y, 122.0f, 0.0f, 16, 16, OaEmojiPanel.TEX_W, OaEmojiPanel.TEX_H);
   }
 
@@ -59,7 +60,8 @@ public class OaEmojiToggle implements Renderable, GuiEventListener, NarratableEn
   }
 
   @Override
-  public NarratableEntry.NarrationPriority narrationPriority() {
+  public NarratableEntry.NarrationPriority narrationPriority(
+      net.minecraft.client.gui.narration.NarrationTrigger trigger) {
     return NarratableEntry.NarrationPriority.HOVERED;
   }
 

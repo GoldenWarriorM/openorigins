@@ -14,8 +14,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Snapshots the pose before each change for render interpolation.
- * (ArmorStand in 26.2 has no own tick — hook the pose setters
- * driven by server entity-data sync.)
+ * (ArmorStand has no own tick — hook the pose setters driven by server
+ * entity-data sync.)
  */
 @Mixin(ArmorStand.class)
 public abstract class ArmorStandPoseTrackerMixin implements SmoothArmorStand {

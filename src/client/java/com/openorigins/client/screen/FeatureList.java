@@ -159,8 +159,10 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
   }
 
   @Override
-  public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-      float partialTick) {
+  public void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+      int mouseX = graphics.mouseX();
+      int mouseY = graphics.mouseY();
+      float partialTick = graphics.partialTicks();
     long now = System.nanoTime();
     if (this.lastFrameNs == 0) {
       this.lastFrameNs = now;
@@ -183,7 +185,7 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
     }
     this.advanceSmoothScroll(dt);
     this.advanceHoverHighlight(graphics, mouseX, mouseY, dt);
-    super.extractWidgetRenderState(graphics, mouseX, mouseY, partialTick);
+    super.extractWidgetRenderState(graphics);
     this.drawGroupTrees(graphics);
   }
 
@@ -841,8 +843,7 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
     }
 
     @Override
-    public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered,
-        float partialTick) {
+    public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
       net.minecraft.client.gui.Font font = net.minecraft.client.Minecraft.getInstance().font;
       boolean experimental =
           this.category == com.openorigins.client.FeatureCategory.EXPERIMENTAL;
@@ -914,8 +915,7 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
     }
 
     @Override
-    public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered,
-        float partialTick) {
+    public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
       if (this.isCollapsed()) {
         return;
       }
@@ -936,10 +936,10 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
         }
         this.expandButton.setX(gx);
         this.expandButton.setY(this.getContentY());
-        this.expandButton.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        this.expandButton.extractRenderState(graphics);
       }
-      this.mainButton.extractRenderState(graphics, mouseX, mouseY, partialTick);
-      this.resetButton.extractRenderState(graphics, mouseX, mouseY, partialTick);
+      this.mainButton.extractRenderState(graphics);
+      this.resetButton.extractRenderState(graphics);
       net.minecraft.client.gui.Font font = net.minecraft.client.Minecraft.getInstance().font;
       graphics.text(font, this.label(), labelX, this.getContentYMiddle() - 4, 0xFFFFFFFF);
     }
@@ -1228,21 +1228,20 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
     }
 
     @Override
-    public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered,
-        float partialTick) {
+    public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
       if (this.isCollapsed()) {
         return;
       }
       if (this.reset != null) {
         this.resetButton.setX(this.list.getRowRight() - this.resetButton.getWidth());
         this.resetButton.setY(this.getContentY());
-        this.resetButton.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        this.resetButton.extractRenderState(graphics);
         this.button.setX(this.resetButton.getX() - 4 - this.button.getWidth());
       } else {
         this.button.setX(this.list.getRowRight() - this.button.getWidth());
       }
       this.button.setY(this.getContentY());
-      this.button.extractRenderState(graphics, mouseX, mouseY, partialTick);
+      this.button.extractRenderState(graphics);
       net.minecraft.client.gui.Font font = net.minecraft.client.Minecraft.getInstance().font;
       Component label = Component.translatable(this.labelKey);
       if (this.suffix != null) {
@@ -1408,8 +1407,7 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
     }
 
     @Override
-    public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered,
-        float partialTick) {
+    public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
       if (this.isCollapsed()) {
         return;
       }
@@ -1457,7 +1455,7 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
           this.field.setHighlightPos(this.field.getCursorPosition());
         } catch (Throwable ignored) {
         }
-        this.field.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        this.field.extractRenderState(graphics);
         net.minecraft.client.gui.Font ff = net.minecraft.client.Minecraft.getInstance().font;
         String fv = this.field.getValue();
         int fw = ff.width(fv);
@@ -1468,9 +1466,9 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
           ? this.field.getX() - 4 - this.minusButton.getWidth()
           : this.plusButton.getX() - 4 - this.minusButton.getWidth());
       this.minusButton.setY(this.getContentY());
-      this.plusButton.extractRenderState(graphics, mouseX, mouseY, partialTick);
-      this.minusButton.extractRenderState(graphics, mouseX, mouseY, partialTick);
-      this.resetButton.extractRenderState(graphics, mouseX, mouseY, partialTick);
+      this.plusButton.extractRenderState(graphics);
+      this.minusButton.extractRenderState(graphics);
+      this.resetButton.extractRenderState(graphics);
       net.minecraft.client.gui.Font font = net.minecraft.client.Minecraft.getInstance().font;
       Component label = Component.translatable(this.labelKey);
       graphics.text(font, label, this.getContentX(),
@@ -1526,8 +1524,7 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
     }
 
     @Override
-    public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered,
-        float partialTick) {
+    public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
       net.minecraft.client.gui.Font font = net.minecraft.client.Minecraft.getInstance().font;
       graphics.text(font, Component.translatable("config.openorigins.servers_current"),
           this.getContentX(), this.getContentYMiddle() - 4, 0xFFFFFFFF);
@@ -1580,15 +1577,14 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
     }
 
     @Override
-    public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered,
-        float partialTick) {
+    public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
       if (this.isCollapsed()) {
         return;
       }
       int right = this.list.getRowRight();
       this.removeButton.setX(right - 20);
       this.removeButton.setY(this.getContentY());
-      this.removeButton.extractRenderState(graphics, mouseX, mouseY, partialTick);
+      this.removeButton.extractRenderState(graphics);
       net.minecraft.client.gui.Font font = net.minecraft.client.Minecraft.getInstance().font;
       graphics.text(font, Component.literal(this.address), this.getContentX(),
           this.getContentYMiddle() - 4, 0xFFFFFFFF);
@@ -1644,8 +1640,7 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
     }
 
     @Override
-    public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered,
-        float partialTick) {
+    public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
       if (this.isCollapsed()) {
         return;
       }
@@ -1663,9 +1658,9 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
       if (this.field != null) {
         this.field.setX(right - 20 - 4 - 220);
         this.field.setY(this.getContentY());
-        this.field.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        this.field.extractRenderState(graphics);
       }
-      this.addButton.extractRenderState(graphics, mouseX, mouseY, partialTick);
+      this.addButton.extractRenderState(graphics);
       net.minecraft.client.gui.Font font = net.minecraft.client.Minecraft.getInstance().font;
       graphics.text(font, Component.translatable("config.openorigins.servers_add"),
           this.getContentX(), this.getContentYMiddle() - 4, 0xFFFFFFFF);

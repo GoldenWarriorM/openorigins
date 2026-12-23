@@ -19,10 +19,9 @@ import java.util.Locale;
  * folders whose art also reads well at button size.
  *
  * <p>The list is read from the loaded packs at runtime; the bundled
- * {@code radial_pack_icons.txt} holds the same paths for the packs whose
- * listing API this client cannot call (26.3 replaced the predicate argument),
- * so the grid is never empty just because the version differs. Only paths are
- * bundled — every pixel is read from the player's own packs.
+ * {@code radial_pack_icons.txt} holds the same paths as a fallback when the
+ * packs cannot be listed, so the grid is never empty. Only paths are bundled —
+ * every pixel is read from the player's own packs.
  */
 public final class RadialPackIcons {
   private RadialPackIcons() {}

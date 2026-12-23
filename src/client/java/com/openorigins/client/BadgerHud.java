@@ -4,7 +4,6 @@ import com.openorigins.client.mixin.BossBarAccessor;
 import com.openorigins.client.util.BadgerCache;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -248,7 +247,7 @@ public final class BadgerHud implements net.fabricmc.fabric.api.client.rendering
   }
 
   @Override
-  public void extractRenderState(GuiGraphicsExtractor graphics, DeltaTracker delta) {
+  public void extractRenderState(GuiGraphicsExtractor graphics) {
     Minecraft mc = Minecraft.getInstance();
     // Chest menus draw a dim layer (and a blur) over the HUD layer, which turns
     // these rows into a dark smudge. ScreenHudMixin draws them again above that

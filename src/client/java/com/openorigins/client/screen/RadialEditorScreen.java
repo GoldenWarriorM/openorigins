@@ -471,15 +471,16 @@ public final class RadialEditorScreen extends Screen {
   }
 
   @Override
-  public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-      float partialTick) {
+  public void extractBackground(GuiGraphicsExtractor graphics) {
     this.extractTransparentBackground(graphics);
   }
 
   @Override
-  public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-      float partialTick) {
-    super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+  public void extractRenderState(GuiGraphicsExtractor graphics) {
+    int mouseX = graphics.mouseX();
+    int mouseY = graphics.mouseY();
+    float partialTick = graphics.partialTicks();
+    super.extractRenderState(graphics);
     Minecraft mc = Minecraft.getInstance();
 
     // Ring: dotted circle, so an empty spot still reads as "put something here".
@@ -705,8 +706,7 @@ public final class RadialEditorScreen extends Screen {
     }
 
     @Override
-    public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-        boolean hovered, float partialTick) {
+    public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
       Minecraft mc = Minecraft.getInstance();
       int x = this.getContentX() + 2;
       // One pixel higher than the old rows: the selection frame sits at the

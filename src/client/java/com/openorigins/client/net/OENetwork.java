@@ -23,7 +23,7 @@ public final class OENetwork {
 
   private OENetwork() {}
 
-  /** Toggles the login handshake. Disabled means unregistered: returning null would NPE login on 26.2. Applies to the next login. */
+  /** Toggles the login handshake. Disabled means unregistered: returning null would NPE login. Applies to the next login. */
   public static void refreshLoginReceiver() {
     boolean want = OpenOriginsConfig.getInstance().isEnabled(OriginFeature.ENHANCED_COSMETICS);
     if (want && !loginRegistered) {

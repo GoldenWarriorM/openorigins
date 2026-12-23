@@ -12,7 +12,8 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -66,23 +67,21 @@ public final class UserIcons {
     if (!Files.isRegularFile(file)) {
       return Optional.empty();
     }
-    try (InputStream in = Files.newInputStream(file)) {
-      NativeImage img = NativeImage.read(in);
+    try (InputStream in = Files.newInputStream(file); NativeImage img = NativeImage.read(in)) {
       int w = img.getWidth();
       int h = img.getHeight();
       if (w <= 0 || h <= 0) {
-        img.close();
         return Optional.empty();
       }
       String name = "user_" + Integer.toHexString(fileName.hashCode())
           + Integer.toHexString((int) Files.getLastModifiedTime(file).toMillis());
       Identifier dest = Identifier.fromNamespaceAndPath("openorigins", "pack/" + name);
+      TextureResources texture =
+          TextureResources.from2dImage(() -> "openorigins-user-icon", img);
       try {
-        // The texture owns the image from here on.
-        mc.getTextureManager().register(dest,
-            new DynamicTexture(() -> "openorigins-user-icon", img));
+        mc.getTextureManager().registerProvider(dest, new ExternalTextureProvider(texture));
       } catch (Throwable t) {
-        img.close();
+        texture.close();
         throw t;
       }
       Icon icon = new Icon(dest, w, h);

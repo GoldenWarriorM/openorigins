@@ -64,7 +64,7 @@ public class ConfigScreen extends Screen {
     FeatureList list = new FeatureList(this.minecraft, this.width,
         this.layout.getContentHeight(), this.layout.getHeaderHeight(), tab);
     list.scrollToSection(tab);
-    return new ConfigTabPage(tab, Component.translatable(tab.getTitleKey()), list, this.layout);
+    return new ConfigTabPage(list, this.layout);
   }
 
   private int panelWidth() {
@@ -260,10 +260,12 @@ public class ConfigScreen extends Screen {
   }
 
   @Override
-  public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int mouseX,
-      int mouseY, float partialTick) {
+  public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor graphics) {
+    int mouseX = graphics.mouseX();
+    int mouseY = graphics.mouseY();
+    float partialTick = graphics.partialTicks();
     this.drawTabHighlight(graphics, mouseX, mouseY);
-    super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    super.extractRenderState(graphics);
     // The tab rows paint their own dark shade, so the accent bar must come
     // after them or it is dimmed to a brown line.
     this.drawSelectionBar(graphics);
@@ -289,11 +291,13 @@ public class ConfigScreen extends Screen {
     }
 
     @Override
-    public void extractWidgetRenderState(net.minecraft.client.gui.GuiGraphicsExtractor graphics,
-        int mouseX, int mouseY, float partialTick) {
+    public void extractWidgetRenderState(net.minecraft.client.gui.GuiGraphicsExtractor graphics) {
+      int mouseX = graphics.mouseX();
+      int mouseY = graphics.mouseY();
+      float partialTick = graphics.partialTicks();
       int top = this.getY() - SEARCH_TEXT_SHIFT;
       graphics.fill(this.rowX, top, this.rowX + this.rowW, top + SEARCH_H, 0x60000000);
-      super.extractWidgetRenderState(graphics, mouseX, mouseY, partialTick);
+      super.extractWidgetRenderState(graphics);
     }
   }
 
@@ -302,7 +306,7 @@ public class ConfigScreen extends Screen {
     if (this.clearButton == null || this.searchBox == null) {
       return;
     }
-    this.clearButton.visible = !this.searchBox.getValue().isEmpty();
+    this.clearButton.setVisible(!this.searchBox.getValue().isEmpty());
   }
 
   /** Borderless cross at the field's right edge: flat, tone-matched, hover-lit. */
@@ -326,8 +330,7 @@ public class ConfigScreen extends Screen {
 
     @Override
     protected void extractWidgetRenderState(
-        net.minecraft.client.gui.GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-        float partialTick) {
+        net.minecraft.client.gui.GuiGraphicsExtractor graphics) {
       int cx = this.getX() + this.getWidth() / 2;
       int cy = this.getY() + this.getHeight() / 2;
       if (this.isHovered()) {

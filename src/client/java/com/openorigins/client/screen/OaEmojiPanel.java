@@ -10,13 +10,12 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 /**
  * 1:1 port of OriginAddons' emoji picker box (MIT): same texture, positions,
- * flow layout, sounds and tooltip. Reimplemented for the 26.2 pipeline.
+ * flow layout, sounds and tooltip. Reimplemented for the current GUI pipeline.
  */
 public class OaEmojiPanel implements Renderable, GuiEventListener, NarratableEntry {
   public static final Identifier TEX =
@@ -92,7 +91,9 @@ public class OaEmojiPanel implements Renderable, GuiEventListener, NarratableEnt
   }
 
   @Override
-  public void extractRenderState(GuiGraphicsExtractor gfx, int mouseX, int mouseY, float partialTick) {
+  public void extractRenderState(GuiGraphicsExtractor gfx) {
+    int mouseX = gfx.mouseX();
+    int mouseY = gfx.mouseY();
     refresh();
     Font font = Minecraft.getInstance().font;
     com.openorigins.client.util.VersionCompat.blit(gfx, TEX, x, y, 0.0f, 0.0f, BOX_W, BOX_H, TEX_W, TEX_H);
@@ -178,7 +179,8 @@ public class OaEmojiPanel implements Renderable, GuiEventListener, NarratableEnt
   }
 
   @Override
-  public NarratableEntry.NarrationPriority narrationPriority() {
+  public NarratableEntry.NarrationPriority narrationPriority(
+      net.minecraft.client.gui.narration.NarrationTrigger trigger) {
     return NarratableEntry.NarrationPriority.HOVERED;
   }
 

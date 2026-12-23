@@ -7,7 +7,6 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -83,7 +82,7 @@ public class HomeIconButton extends AbstractButton {
   }
 
   @Override
-  protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+  protected void extractContents(GuiGraphicsExtractor graphics) {
     int dw = this.getWidth();
     int dh = this.getHeight();
     if (this.face) {
@@ -102,7 +101,7 @@ public class HomeIconButton extends AbstractButton {
       int dy = this.getY() + (this.getHeight() - dh) / 2;
       com.openorigins.client.util.VersionCompat.blitFull(graphics, this.textureId, dx, dy, 0.0F, 0.0F, dw, dh, this.texW, this.texH, this.texW, this.texH);
     }
-    if (this.isHoveredOrFocused()) {
+    if (this.isHovered() || this.isFocused()) {
       int x0 = this.getX() - 1;
       int y0 = this.getY() - 1;
       int x1 = this.getX() + this.getWidth() + 1;

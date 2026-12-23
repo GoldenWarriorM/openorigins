@@ -195,9 +195,12 @@ public class SetHomeScreen extends Screen {
   }
 
   @Override
-  public void extractRenderState(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float partialTick) {
+  public void extractRenderState(GuiGraphicsExtractor extractor) {
+    int mouseX = extractor.mouseX();
+    int mouseY = extractor.mouseY();
+    float partialTick = extractor.partialTicks();
     extractor.fill(0, 0, this.width, this.height, 0xA0000000);
-    super.extractRenderState(extractor, mouseX, mouseY, partialTick);
+    super.extractRenderState(extractor);
     int tw = this.font.width(this.title);
     extractor.text(this.font, this.title, this.width / 2 - tw / 2, this.height / 2 - 30, 0xFFFFFFFF);
     if (this.status != null) {

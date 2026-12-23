@@ -16,7 +16,6 @@ import net.minecraft.client.gui.components.SpriteIconButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.InputWithModifiers;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -518,7 +517,7 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     for (PlacedCell p : this.homeCells) {
       int offset = p.col() - this.page * this.visibleCols;
       p.widget().setX(this.panelX + offset * cellW);
-      p.widget().visible = offset >= 0 && offset < this.visibleCols;
+      p.widget().setVisible(offset >= 0 && offset < this.visibleCols);
     }
   }
 
@@ -705,11 +704,12 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
   }
 
   @Override
-  public void extractRenderState(GuiGraphicsExtractor extractor,
-      int mouseX, int mouseY, float partialTick) {
+  public void extractRenderState(GuiGraphicsExtractor extractor) {
+    int mouseX = extractor.mouseX();
+    int mouseY = extractor.mouseY();
     extractor.fill(0, 0, this.width, this.height, 0xA0000000);
     this.drawHoverHighlight(extractor, mouseX, mouseY);
-    super.extractRenderState(extractor, mouseX, mouseY, partialTick);
+    super.extractRenderState(extractor);
     for (TextLabel label : this.textLabels) {
       int tw = this.font.width(label.text());
       extractor.text(this.font, label.text(), label.centerX() - tw / 2, label.y(),
@@ -891,7 +891,15 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
 
   private boolean leftDown() {
     Minecraft mc = Minecraft.getInstance();
-    return mc != null && mc.mouseHandler != null && mc.mouseHandler.isLeftPressed();
+    if (mc == null || mc.mouseHandler == null) {
+      return false;
+    }
+    try (org.lwjgl.system.MemoryStack stack = org.lwjgl.system.MemoryStack.stackPush()) {
+      java.nio.FloatBuffer x = stack.mallocFloat(1);
+      java.nio.FloatBuffer y = stack.mallocFloat(1);
+      int state = org.lwjgl.sdl.SDLMouse.SDL_GetMouseState(x, y);
+      return (state & org.lwjgl.sdl.SDLMouse.SDL_BUTTON_LMASK) != 0;
+    }
   }
 
   @Override
@@ -1220,8 +1228,10 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-        float partialTick) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+      int mouseX = graphics.mouseX();
+      int mouseY = graphics.mouseY();
+      float partialTick = graphics.partialTicks();
       // Nothing to draw: the hover fill and the icons are drawn elsewhere.
     }
 
@@ -1269,7 +1279,7 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     }
 
     @Override
-    protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    protected void extractContents(GuiGraphicsExtractor graphics) {
       float aspect = this.texW / (float) this.texH;
       int dw = this.getWidth();
       int dh = this.getHeight();
@@ -1297,8 +1307,8 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
             this.overlay.height());
       }
       boolean inSector = this.sectorHover != null
-          && this.sectorHover.test((double) mouseX, (double) mouseY);
-      if (this.isHoveredOrFocused() || inSector) {
+          && this.sectorHover.test((double) graphics.mouseX(), (double) graphics.mouseY());
+      if (this.isHovered() || this.isFocused() || inSector) {
         int x0 = this.getX() - 1;
         int y0 = this.getY() - 1;
         int x1 = this.getX() + this.getWidth() + 1;

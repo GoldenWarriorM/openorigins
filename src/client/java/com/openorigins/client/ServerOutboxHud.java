@@ -1,7 +1,6 @@
 package com.openorigins.client;
 
 import com.openorigins.client.util.OutboxStats;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -20,7 +19,7 @@ public final class ServerOutboxHud implements net.fabricmc.fabric.api.client.ren
   private record Row(String text, int color) {}
 
   @Override
-  public void extractRenderState(GuiGraphicsExtractor graphics, DeltaTracker delta) {
+  public void extractRenderState(GuiGraphicsExtractor graphics) {
     Minecraft mc = Minecraft.getInstance();
     if (mc == null || mc.player == null || mc.gui.hud.isHidden()) {
       return;

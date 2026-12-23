@@ -5,15 +5,14 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.tabs.GridLayoutTab;
 import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
-import net.minecraft.network.chat.Component;
 
 /** One config tab page hosting its feature list. */
 public class ConfigTabPage extends GridLayoutTab {
   private final FeatureList list;
   private final HeaderAndFooterLayout layout;
 
-  public ConfigTabPage(ConfigTab tab, Component title, FeatureList list, HeaderAndFooterLayout layout) {
-    super(title);
+  public ConfigTabPage(FeatureList list, HeaderAndFooterLayout layout) {
+    super();
     this.list = list;
     this.layout = layout;
   }

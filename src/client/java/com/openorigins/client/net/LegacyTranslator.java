@@ -11,7 +11,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.core.Holder;
-import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.HolderGetter;
+import net.minecraft.core.registries.IdMapProvider;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
@@ -30,17 +31,19 @@ import net.minecraft.world.item.component.CustomData;
  * Decodes the server's item bytes into a local ItemStack.
  * Wire frame: [count][item-id][added][removed][(type-id, value)].
  * The server numbers items in 1.21 order and components in the order of its own
- * build, which shifts with every release (26.2 puts firework_explosion at 68,
- * 26.3 at 70). The frame is therefore decoded with each numbering we know and
- * accepted only when the whole frame is consumed. Throws on failure; the caller
- * substitutes EMPTY.
+ * build, which shifts with every release (26.4 inserts dispense_behavior at 45,
+ * so firework_explosion moves from 70 to 71). The frame is therefore decoded
+ * with each numbering we know and accepted only when the whole frame is
+ * consumed. Throws on failure; the caller substitutes EMPTY.
  */
 public final class LegacyTranslator {
   private static final Map<Integer, String> ITEMS_121 = new HashMap<>();
   private static final Map<Integer, String> COMPONENTS_262 = new HashMap<>();
   private static final Map<Integer, String> COMPONENTS_263 = new HashMap<>();
-  private static final List<String> NUMBERING_NAMES = List.of("26.2", "26.3");
-  private static final List<Map<Integer, String>> NUMBERING_MAPS = List.of(COMPONENTS_262, COMPONENTS_263);
+  private static final Map<Integer, String> COMPONENTS_264 = new HashMap<>();
+  private static final List<String> NUMBERING_NAMES = List.of("26.2", "26.3", "26.4");
+  private static final List<Map<Integer, String>> NUMBERING_MAPS =
+      List.of(COMPONENTS_262, COMPONENTS_263, COMPONENTS_264);
   private static final java.util.concurrent.atomic.AtomicBoolean loggedNumbering =
       new java.util.concurrent.atomic.AtomicBoolean();
   private static volatile boolean tablesLoaded;
@@ -53,6 +56,7 @@ public final class LegacyTranslator {
     loadIds("reg121.json", "items", ITEMS_121);
     loadIds("components.json", null, COMPONENTS_262);
     loadIds("components263.json", null, COMPONENTS_263);
+    loadIds("components264.json", null, COMPONENTS_264);
   }
 
   private static void loadIds(String file, String section, Map<Integer, String> into) {
@@ -81,16 +85,18 @@ public final class LegacyTranslator {
     // Same read as Origins Enhanced: the plain client codec over the rest of the frame.
     // The 1.21 item ids and the shifted component ids are only a fallback for the
     // packets that this codec cannot consume completely.
-    ItemStack modern = decodeModern(raw, buf.registryAccess());
+    HolderGetter.Provider registries = buf.registries();
+    IdMapProvider ids = buf.ids();
+    ItemStack modern = decodeModern(raw, registries, ids);
     if (modern != null) {
       if (loggedNumbering.compareAndSet(false, true)) {
         com.openorigins.client.util.DebugLog.info(
             "[OpenOrigins] backitem decoded with the client codec: {}",
             BuiltInRegistries.ITEM.getKey(modern.getItem()));
       }
-      return withPolymerStack(modern, buf.registryAccess());
+      return withPolymerStack(modern, registries);
     }
-    ItemStack legacy = decodeLegacy(raw, buf.registryAccess());
+    ItemStack legacy = decodeLegacy(raw, registries, ids);
     if (legacy == null) {
       throw new IllegalStateException("no component numbering matches this packet");
     }
@@ -102,20 +108,23 @@ public final class LegacyTranslator {
     return legacy;
   }
 
-  private static ItemStack decodeLegacy(byte[] raw, RegistryAccess registries) {
+  private static ItemStack decodeLegacy(byte[] raw, HolderGetter.Provider registries,
+      IdMapProvider ids) {
     for (Map<Integer, String> numbering : NUMBERING_MAPS) {
       try {
-        return decodeRaw(raw, numbering, registries);
+        return decodeRaw(raw, numbering, registries, ids);
       } catch (RuntimeException ignored) {
       }
     }
     return null;
   }
 
-  /** Plain vanilla read, as the 26.3 server sends it to Origins Enhanced. */
-  private static ItemStack decodeModern(byte[] raw, RegistryAccess registries) {
+  /** Plain vanilla read, as the current server sends it to Origins Enhanced. */
+  private static ItemStack decodeModern(byte[] raw, HolderGetter.Provider registries,
+      IdMapProvider ids) {
     try {
-      RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.wrappedBuffer(raw), registries);
+      RegistryFriendlyByteBuf buf =
+          new RegistryFriendlyByteBuf(Unpooled.wrappedBuffer(raw), registries, ids);
       ItemStack stack = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
       return buf.readableBytes() == 0 ? stack : null;
     } catch (RuntimeException e) {
@@ -124,8 +133,9 @@ public final class LegacyTranslator {
   }
 
   private static ItemStack decodeRaw(byte[] raw, Map<Integer, String> numbering,
-      RegistryAccess registries) {
-    RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.wrappedBuffer(raw), registries);
+      HolderGetter.Provider registries, IdMapProvider ids) {
+    RegistryFriendlyByteBuf buf =
+        new RegistryFriendlyByteBuf(Unpooled.wrappedBuffer(raw), registries, ids);
     int count = buf.readVarInt();
     if (count <= 0) {
       return ItemStack.EMPTY;
@@ -145,6 +155,19 @@ public final class LegacyTranslator {
         decodeInto(DataComponentPatch.builder(), type, buf);
         continue;
       }
+      if (type == DataComponents.TOOLTIP_DISPLAY && numbering != COMPONENTS_264) {
+        // 26.4 added split_lines in front of hide_tooltip and moved hidden
+        // component ids to the current registry.
+        boolean hideTooltip = buf.readBoolean();
+        int hiddenCount = buf.readVarInt();
+        var hidden = new it.unimi.dsi.fastutil.objects.ReferenceLinkedOpenHashSet<DataComponentType<?>>();
+        for (int j = 0; j < hiddenCount; j++) {
+          hidden.add(componentType(buf.readVarInt(), numbering));
+        }
+        patch.set(DataComponents.TOOLTIP_DISPLAY,
+            new net.minecraft.world.item.component.TooltipDisplay(true, hideTooltip, hidden));
+        continue;
+      }
       decodeInto(patch, type, buf);
     }
     for (int i = 0; i < removed; i++) {
@@ -161,7 +184,7 @@ public final class LegacyTranslator {
    * The server shows vanilla clients a stand-in item and puts the real one, with
    * the model the pack draws, into custom data.
    */
-  private static ItemStack withPolymerStack(ItemStack outer, RegistryAccess registries) {
+  private static ItemStack withPolymerStack(ItemStack outer, HolderGetter.Provider registries) {
     CustomData data = outer.get(DataComponents.CUSTOM_DATA);
     if (data == null) {
       return outer;
@@ -199,7 +222,8 @@ public final class LegacyTranslator {
     return lenient;
   }
 
-  private static ItemStack lenientStack(String id, CompoundTag components, RegistryAccess registries) {
+  private static ItemStack lenientStack(String id, CompoundTag components,
+      HolderGetter.Provider registries) {
     Identifier name = Identifier.tryParse(id);
     if (name == null || !BuiltInRegistries.ITEM.containsKey(name)) {
       return null;

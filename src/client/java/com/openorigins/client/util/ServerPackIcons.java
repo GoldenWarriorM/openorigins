@@ -6,7 +6,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 
@@ -99,24 +100,22 @@ public final class ServerPackIcons {
       }
       int tw = maxX - minX + 1;
       int th = maxY - minY + 1;
-      NativeImage trimmed = new NativeImage(tw, th, false);
-      try {
+      String name = packPath.substring(packPath.lastIndexOf('/') + 1).replace(".png", "_trimmed")
+          + Integer.toHexString(key.hashCode());
+      Identifier dest = Identifier.fromNamespaceAndPath("openorigins", "pack/" + name);
+      TextureResources texture;
+      try (NativeImage trimmed = new NativeImage(tw, th, false)) {
         for (int y = 0; y < th; y++) {
           for (int x = 0; x < tw; x++) {
             trimmed.setPixel(x, y, raw.getPixel(baseX + minX + x, baseY + minY + y));
           }
         }
-      } catch (Throwable t) {
-        trimmed.close();
-        throw t;
+        texture = TextureResources.from2dImage(() -> "openorigins-pack-icon", trimmed);
       }
-      String name = packPath.substring(packPath.lastIndexOf('/') + 1).replace(".png", "_trimmed")
-          + Integer.toHexString(key.hashCode());
-      Identifier dest = Identifier.fromNamespaceAndPath("openorigins", "pack/" + name);
       try {
-        mc.getTextureManager().register(dest, new DynamicTexture(() -> "openorigins-pack-icon", trimmed));
+        mc.getTextureManager().registerProvider(dest, new ExternalTextureProvider(texture));
       } catch (Throwable t) {
-        trimmed.close();
+        texture.close();
         throw t;
       }
       LoadedIcon icon = new LoadedIcon(dest, tw, th);

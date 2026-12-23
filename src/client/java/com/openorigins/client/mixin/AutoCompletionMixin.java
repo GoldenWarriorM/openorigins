@@ -6,7 +6,7 @@ import com.openorigins.client.OriginFeature;
 import java.util.Collection;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
+import net.minecraft.client.multiplayer.ClientSuggestionContext;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -16,9 +16,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * Chat tab-completion fixes: emoji placeholder names only complete after a colon,
  * {@code @name} mentions complete player names, plain words never offer emojis.
  */
-@Mixin(ClientSuggestionProvider.class)
+@Mixin(ClientSuggestionContext.class)
 public abstract class AutoCompletionMixin {
-  @Inject(method = "getOnlinePlayerNames", at = @At("RETURN"), cancellable = true, require = 0)
+  @Inject(method = "onlinePlayerNames", at = @At("RETURN"), cancellable = true, require = 0)
   private void openorigins$filterNames(CallbackInfoReturnable<Collection<String>> cir) {
     if (!OpenOriginsConfig.getInstance().isEnabled(OriginFeature.AUTO_COMPLETION_ENHANCEMENTS)
         || !ConnectionUtil.isConnected()) {

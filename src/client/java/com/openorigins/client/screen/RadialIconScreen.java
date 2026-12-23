@@ -286,9 +286,9 @@ public final class RadialIconScreen extends Screen {
   private void syncContextButtons() {
     boolean mine = this.isMine();
     if (this.browseButton != null) {
-      this.browseButton.visible = mine;
-      this.folderButton.visible = mine;
-      this.uselessButton.visible = !mine;
+      this.browseButton.setVisible(mine);
+      this.folderButton.setVisible(mine);
+      this.uselessButton.setVisible(!mine);
     }
   }
 
@@ -480,8 +480,7 @@ public final class RadialIconScreen extends Screen {
 
   /** Panel, header hairline and the search bar's own shade, behind the widgets. */
   @Override
-  public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-      float partialTick) {
+  public void extractBackground(GuiGraphicsExtractor graphics) {
     this.extractTransparentBackground(graphics);
     int right = this.panelX + this.panelW;
     int bottom = this.panelY + this.panelH;
@@ -491,9 +490,11 @@ public final class RadialIconScreen extends Screen {
   }
 
   @Override
-  public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-      float partialTick) {
-    super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+  public void extractRenderState(GuiGraphicsExtractor graphics) {
+    int mouseX = graphics.mouseX();
+    int mouseY = graphics.mouseY();
+    float partialTick = graphics.partialTicks();
+    super.extractRenderState(graphics);
 
     Component title = this.getTitle();
     graphics.text(this.font, title, this.width / 2 - this.font.width(title) / 2, 14, TEXT);

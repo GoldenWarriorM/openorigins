@@ -49,8 +49,10 @@ public class SideTabButton extends AbstractWidget {
   }
 
   @Override
-  protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-      float partialTick) {
+  protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+      int mouseX = graphics.mouseX();
+      int mouseY = graphics.mouseY();
+      float partialTick = graphics.partialTicks();
     int x = this.getX();
     int y = this.getY();
     int w = this.width;

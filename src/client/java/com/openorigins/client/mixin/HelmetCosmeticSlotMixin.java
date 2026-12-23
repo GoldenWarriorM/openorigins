@@ -8,7 +8,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
@@ -43,9 +42,6 @@ public abstract class HelmetCosmeticSlotMixin {
   protected int leftPos;
   @Shadow
   protected int topPos;
-  @Shadow
-  protected net.minecraft.world.inventory.Slot hoveredSlot;
-
   private boolean openorigins$active() {
     return OpenOriginsConfig.getInstance().isEnabled(OriginFeature.HELMET_COSMETIC_SLOT)
         && ((Object) this) instanceof InventoryScreen
@@ -117,8 +113,9 @@ public abstract class HelmetCosmeticSlotMixin {
   }
 
   @Inject(method = "extractSlots", at = @At("TAIL"), require = 0)
-  private void openorigins$drawHelmetSlots(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-      CallbackInfo ci) {
+  private void openorigins$drawHelmetSlots(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    int mouseX = graphics.mouseX();
+    int mouseY = graphics.mouseY();
     if (!this.openorigins$active()) {
       return;
     }
@@ -163,20 +160,10 @@ public abstract class HelmetCosmeticSlotMixin {
     return !this.openorigins$cosmetic(worn).isEmpty();
   }
 
-  @Inject(method = "extractTooltip", at = @At("HEAD"), cancellable = true, require = 0)
-  private void openorigins$hideWipedTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-      CallbackInfo ci) {
-    if (this.hoveredSlot == null || this.hoveredSlot.index != 5) {
-      return;
-    }
-    if (this.openorigins$wiped()) {
-      ci.cancel();
-    }
-  }
-
   @Inject(method = "extractContents", at = @At("TAIL"), require = 0)
-  private void openorigins$drawHelmetHighlight(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-      float partialTick, CallbackInfo ci) {
+  private void openorigins$drawHelmetHighlight(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    int mouseX = graphics.mouseX();
+    int mouseY = graphics.mouseY();
     if (!this.openorigins$active()) {
       return;
     }

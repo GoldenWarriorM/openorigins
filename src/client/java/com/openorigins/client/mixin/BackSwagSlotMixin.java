@@ -8,7 +8,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
@@ -147,8 +146,9 @@ public abstract class BackSwagSlotMixin {
   }
 
   @Inject(method = "extractSlots", at = @At("TAIL"), require = 0)
-  private void openorigins$drawSlot(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-      CallbackInfo ci) {
+  private void openorigins$drawSlot(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    int mouseX = graphics.mouseX();
+    int mouseY = graphics.mouseY();
     ItemStack stack = this.openorigins$backStack();
     if (stack.isEmpty()) {
       return;
@@ -162,8 +162,9 @@ public abstract class BackSwagSlotMixin {
   }
 
   @Inject(method = "extractContents", at = @At("TAIL"), require = 0)
-  private void openorigins$drawHighlight(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-      float partialTick, CallbackInfo ci) {
+  private void openorigins$drawHighlight(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    int mouseX = graphics.mouseX();
+    int mouseY = graphics.mouseY();
     ItemStack stack = this.openorigins$backStack();
     if (stack.isEmpty() || !this.openorigins$isHovering(mouseX, mouseY)) {
       return;

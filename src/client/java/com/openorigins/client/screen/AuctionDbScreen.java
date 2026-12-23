@@ -212,9 +212,11 @@ public final class AuctionDbScreen extends Screen {
   }
 
   @Override
-  public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-      float partialTick) {
-    super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+  public void extractRenderState(GuiGraphicsExtractor graphics) {
+    int mouseX = graphics.mouseX();
+    int mouseY = graphics.mouseY();
+    float partialTick = graphics.partialTicks();
+    super.extractRenderState(graphics);
     drawDetailHeader(graphics);
     if (AuctionPriceDb.excludedNicks().isEmpty() && this.minecraft != null
         && this.exclList != null) {
@@ -391,8 +393,7 @@ public final class AuctionDbScreen extends Screen {
     }
 
     @Override
-    public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-        boolean hovered, float partialTick) {
+    public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
       Minecraft mc = Minecraft.getInstance();
       graphics.text(mc.font, "✕ " + this.nick, this.getContentX() + 2,
           this.getContentY() + 2, 0xFFAAAAAA);
@@ -449,8 +450,7 @@ public final class AuctionDbScreen extends Screen {
     }
 
     @Override
-    public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-        boolean hovered, float partialTick) {
+    public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
       Minecraft mc = Minecraft.getInstance();
       boolean out = AuctionPriceDb.isExcluded(this.sample.seller());
       int main = out ? 0xFF777777 : 0xFFFFFFFF;
@@ -506,8 +506,7 @@ public final class AuctionDbScreen extends Screen {
     }
 
     @Override
-    public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-        boolean hovered, float partialTick) {
+    public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
       Minecraft mc = Minecraft.getInstance();
       int x = this.getContentX();
       int y = this.getContentY();
