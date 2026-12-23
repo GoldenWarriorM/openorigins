@@ -1,16 +1,18 @@
 package com.openorigins.client.mixin;
 
+import com.mojang.authlib.GameProfile;
 import com.openorigins.client.ConnectionUtil;
 import com.openorigins.client.OpenOriginsConfig;
 import com.openorigins.client.OriginFeature;
 import com.openorigins.client.util.PlayerFilterHelper;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Collection;
 import java.util.UUID;
 import net.minecraft.client.gui.screens.social.SocialInteractionsPlayerList;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.multiplayer.chat.ChatLog;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -72,6 +74,43 @@ public abstract class SocialMenuFilterListMixin {
     seen.forEach((id, info) -> {
       if (PlayerFilterHelper.isRealPlayer(info)) {
         filtered.put(id, info);
+      }
+    });
+    return filtered;
+  }
+
+  @Redirect(
+      method = "updatePlayersFromChatLog",
+      at = @At(
+          value = "INVOKE",
+          target = "Lnet/minecraft/client/gui/screens/social/SocialInteractionsPlayerList;collectProfilesFromChatLog(Lnet/minecraft/client/multiplayer/chat/ChatLog;)Ljava/util/Map;"),
+      require = 0)
+  private Map<UUID, GameProfile> openorigins$filterChatLogPlayers(ChatLog chatLog) {
+    return openorigins$filterProfiles(
+        SocialInteractionsPlayerList.collectProfilesFromChatLog(chatLog));
+  }
+
+  @Redirect(
+      method = "countAllPlayersExceptMe",
+      at = @At(
+          value = "INVOKE",
+          target = "Lnet/minecraft/client/gui/screens/social/SocialInteractionsPlayerList;collectProfilesFromChatLog(Lnet/minecraft/client/multiplayer/chat/ChatLog;)Ljava/util/Map;"),
+      require = 0)
+  private Map<UUID, GameProfile> openorigins$filterChatLogCount(ChatLog chatLog) {
+    return openorigins$filterProfiles(
+        SocialInteractionsPlayerList.collectProfilesFromChatLog(chatLog));
+  }
+
+  private static Map<UUID, GameProfile> openorigins$filterProfiles(
+      Map<UUID, GameProfile> profiles) {
+    if (!OpenOriginsConfig.getInstance().isEnabled(OriginFeature.SOCIAL_MENU_FILTER)
+        || !ConnectionUtil.isConnected()) {
+      return profiles;
+    }
+    Map<UUID, GameProfile> filtered = new LinkedHashMap<>();
+    profiles.forEach((id, profile) -> {
+      if (PlayerFilterHelper.isRealProfile(profile)) {
+        filtered.put(id, profile);
       }
     });
     return filtered;

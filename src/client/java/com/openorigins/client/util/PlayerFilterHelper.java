@@ -15,13 +15,17 @@ public final class PlayerFilterHelper {
 
   /** True when the entry should stay visible; unknown entries are kept. */
   public static boolean isRealPlayer(PlayerInfo info) {
-    if (info == null) {
+    return info == null || isRealProfile(info.getProfile());
+  }
+
+  public static boolean isRealProfile(com.mojang.authlib.GameProfile profile) {
+    if (profile == null) {
       return true;
     }
-    if (GESTURE_CAMERA.equals(info.getProfile().id())) {
+    if (GESTURE_CAMERA.equals(profile.id())) {
       return false;
     }
-    return isRealName(info.getProfile().name());
+    return isRealName(profile.name());
   }
 
   public static boolean isRealName(String name) {
