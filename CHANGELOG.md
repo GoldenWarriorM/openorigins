@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+## Changed
+
+- **Minecraft 26.4.1**: added support for Minecraft 26.4.1 (Fabric Loader 0.20.1, Fabric API 0.170.1+26.4.1) and the 26.4 rendering, screen and input APIs. Support for Minecraft 26.2 and 26.3 is removed.
+
 ## [2.1.0-beta3] — 2026-12-14
 
 > Beta: features marked *Experimental* are still being worked on. Expect bugs and crashes.
