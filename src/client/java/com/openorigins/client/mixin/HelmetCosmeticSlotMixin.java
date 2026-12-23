@@ -124,20 +124,24 @@ public abstract class HelmetCosmeticSlotMixin {
     if (cosmetic.isEmpty()) {
       return;
     }
-    com.openorigins.client.util.VersionCompat.blitSprite(graphics, SLOT_SPRITE, COSMETIC_X - 1, COSMETIC_Y - 1, 18, 18);
+    int hx = this.leftPos + HELMET_X;
+    int hy = this.topPos + HELMET_Y;
+    int cx = this.leftPos + COSMETIC_X;
+    int cy = this.topPos + COSMETIC_Y;
+    com.openorigins.client.util.VersionCompat.blitSprite(graphics, SLOT_SPRITE, cx - 1, cy - 1, 18, 18);
     if (this.openorigins$isHoveringCosmetic(mouseX, mouseY)) {
-      com.openorigins.client.util.VersionCompat.blitSprite(graphics, HIGHLIGHT_BACK, COSMETIC_X - 4, COSMETIC_Y - 4, 24, 24);
+      com.openorigins.client.util.VersionCompat.blitSprite(graphics, HIGHLIGHT_BACK, cx - 4, cy - 4, 24, 24);
     }
-    graphics.item(cosmetic, COSMETIC_X, COSMETIC_Y);
-    graphics.itemDecorations(Minecraft.getInstance().font, cosmetic, COSMETIC_X, COSMETIC_Y);
-    com.openorigins.client.util.VersionCompat.blitSprite(graphics, SLOT_SPRITE, HELMET_X - 1, HELMET_Y - 1, 18, 18);
+    graphics.item(cosmetic, cx, cy);
+    graphics.itemDecorations(Minecraft.getInstance().font, cosmetic, cx, cy);
+    com.openorigins.client.util.VersionCompat.blitSprite(graphics, SLOT_SPRITE, hx - 1, hy - 1, 18, 18);
     ItemStack shown = HelmetCosmeticTracker.displayHelmet(cosmetic);
     boolean showReal = !shown.isEmpty() && !this.openorigins$heldOnCursor();
     if (showReal) {
-      graphics.item(shown, HELMET_X, HELMET_Y);
-      graphics.itemDecorations(Minecraft.getInstance().font, shown, HELMET_X, HELMET_Y);
+      graphics.item(shown, hx, hy);
+      graphics.itemDecorations(Minecraft.getInstance().font, shown, hx, hy);
     } else {
-      com.openorigins.client.util.VersionCompat.blitSprite(graphics, EMPTY_HELMET, HELMET_X, HELMET_Y, 16, 16);
+      com.openorigins.client.util.VersionCompat.blitSprite(graphics, EMPTY_HELMET, hx, hy, 16, 16);
     }
   }
 

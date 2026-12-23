@@ -153,12 +153,14 @@ public abstract class BackSwagSlotMixin {
     if (stack.isEmpty()) {
       return;
     }
-    com.openorigins.client.util.VersionCompat.blitSprite(graphics, SLOT_SPRITE, SLOT_X - 1, SLOT_Y - 1, 18, 18);
+    int x = this.leftPos + SLOT_X;
+    int y = this.topPos + SLOT_Y;
+    com.openorigins.client.util.VersionCompat.blitSprite(graphics, SLOT_SPRITE, x - 1, y - 1, 18, 18);
     if (this.openorigins$isHovering(mouseX, mouseY)) {
-      com.openorigins.client.util.VersionCompat.blitSprite(graphics, HIGHLIGHT_BACK, SLOT_X - 4, SLOT_Y - 4, 24, 24);
+      com.openorigins.client.util.VersionCompat.blitSprite(graphics, HIGHLIGHT_BACK, x - 4, y - 4, 24, 24);
     }
-    graphics.item(stack, SLOT_X, SLOT_Y);
-    graphics.itemDecorations(Minecraft.getInstance().font, stack, SLOT_X, SLOT_Y);
+    graphics.item(stack, x, y);
+    graphics.itemDecorations(Minecraft.getInstance().font, stack, x, y);
   }
 
   @Inject(method = "extractContents", at = @At("TAIL"), require = 0)
