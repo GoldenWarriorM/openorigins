@@ -23,6 +23,7 @@
     "LocalPlayerInputMixin",
     "ItemTooltipMixin",
     "CommandProbeMixin",
+    "CommonPacketVersionMixin",
     "OpenScreenMixin",
     "ChatConfirmMixin",
     "OaChatEmojiMixin",
