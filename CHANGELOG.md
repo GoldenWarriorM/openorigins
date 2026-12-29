@@ -1,13 +1,15 @@
 # Changelog
 
-## [2.1.0] — 2026-12-29
+## [2.2.0] — 2026-12-29
 
-First stable release of 2.1.0. One jar supports Minecraft **26.2**, **26.3** and **26.4.1**.
+Stable release of 2.2.0. One jar supports Minecraft **26.2**, **26.3** and **26.4.1**.
+Custom radial buttons can now use their own fill color.
 
 ## Highlights
 
 - One jar for Minecraft 26.2, 26.3 and 26.4.1.
-- Radial menu editor, custom buttons, icon picker and homes grid.
+- Radial menu editor, custom buttons with fill colors and circular color picker,
+  icon picker and homes grid.
 - Homes and worlds refresh modes, with refresh buttons in the teleport menu.
 
 ## Added
@@ -20,11 +22,19 @@ First stable release of 2.1.0. One jar supports Minecraft **26.2**, **26.3** and
   auction house's Expand View button for you, so the wide list opens at once.
 - **Radial menu editor**: move, spin, add, edit or remove ring buttons.
 - **Custom buttons**: any command, optional cooldown, your own picture.
+- **Custom button fill color**: set a hex color for a custom radial button, or leave
+  it empty for an automatic color based on the button id.
+- **Circular color picker**: the `Pick color…` button opens a wheel for hue and
+  saturation, a brightness bar, a color preview and an `Auto` reset. The hex field
+  still accepts manual values.
 - **Icon picker**: your PNGs and the pack's icons, with search.
 - **Homes grid**: up to 21 slots, swipe or scroll to page.
 - **Gestures Compatibility**: gestures render as the player's own body.
 - **Social Menu Filter**: no emoji placeholders or NPC pseudo-players.
 - **Auto Completion Enhancements**: correct emoji, mention and word completion in chat.
+- **Compatibility self-test**: run with `-Dopenorigins.selftest=true` to check every
+  version-compatibility helper and open each affected screen. The report is written to
+  `logs/openorigins_shim_selftest.txt`.
 
 ## Changed
 
@@ -52,6 +62,8 @@ First stable release of 2.1.0. One jar supports Minecraft **26.2**, **26.3** and
 - **Social Menu Filter**: chat-log pseudo-players are filtered from the social menu
   list and player count.
 - **Inventory slots**: the slot highlight and overlay coordinates are correct on 26.4.1.
+- **Settings**: the selected tab no longer shows a white focus outline on top of the
+  accent bar.
 
 ### Notes
 

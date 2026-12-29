@@ -7,7 +7,7 @@
 ![Minecraft](https://img.shields.io/badge/Minecraft-26.2%20%7C%2026.3%20%7C%2026.4.1-blue)
 ![Fabric Loader](https://img.shields.io/badge/Fabric%20Loader-0.19.5-green)
 ![Fabric API](https://img.shields.io/badge/Fabric%20API-0.161%2B26.2%20%2F%200.170%2B26.4.1-green)
-![Version](https://img.shields.io/badge/Version-2.1.0-orange)
+![Version](https://img.shields.io/badge/Version-2.2.0-orange)
 ![Side](https://img.shields.io/badge/Side-Client%20only-lightgrey)
 
 ---
