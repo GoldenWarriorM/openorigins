@@ -211,12 +211,19 @@ public final class AuctionDbScreen extends Screen {
     this.detailList.replaceEntries(samples.stream().map(s -> new SaleRow(this, s)).toList());
   }
 
+  /** 26.2/26.3 Screen passes the mouse coordinates as arguments. */
+  public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+      float partialTick) {
+    com.openorigins.client.util.VersionCompat.withMouse(mouseX, mouseY, partialTick,
+        () -> this.extractRenderState(graphics));
+  }
+
   @Override
   public void extractRenderState(GuiGraphicsExtractor graphics) {
-    int mouseX = graphics.mouseX();
-    int mouseY = graphics.mouseY();
-    float partialTick = graphics.partialTicks();
-    super.extractRenderState(graphics);
+    int mouseX = com.openorigins.client.util.VersionCompat.mouseX(graphics);
+    int mouseY = com.openorigins.client.util.VersionCompat.mouseY(graphics);
+    float partialTick = com.openorigins.client.util.VersionCompat.partialTicks(graphics);
+    com.openorigins.client.util.VersionCompat.superExtractRenderState(this, graphics);
     drawDetailHeader(graphics);
     if (AuctionPriceDb.excludedNicks().isEmpty() && this.minecraft != null
         && this.exclList != null) {
@@ -392,6 +399,12 @@ public final class AuctionDbScreen extends Screen {
       return true;
     }
 
+    public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+        boolean hovered, float partialTick) {
+      com.openorigins.client.util.VersionCompat.withMouse(mouseX, mouseY, partialTick,
+          () -> this.extractContent(graphics, hovered));
+    }
+
     @Override
     public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
       Minecraft mc = Minecraft.getInstance();
@@ -449,6 +462,12 @@ public final class AuctionDbScreen extends Screen {
       return true;
     }
 
+    public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+        boolean hovered, float partialTick) {
+      com.openorigins.client.util.VersionCompat.withMouse(mouseX, mouseY, partialTick,
+          () -> this.extractContent(graphics, hovered));
+    }
+
     @Override
     public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
       Minecraft mc = Minecraft.getInstance();
@@ -503,6 +522,12 @@ public final class AuctionDbScreen extends Screen {
     @Override
     public Component getNarration() {
       return Component.literal(this.entry.name);
+    }
+
+    public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+        boolean hovered, float partialTick) {
+      com.openorigins.client.util.VersionCompat.withMouse(mouseX, mouseY, partialTick,
+          () -> this.extractContent(graphics, hovered));
     }
 
     @Override

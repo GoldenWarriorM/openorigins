@@ -112,10 +112,22 @@ public abstract class HelmetCosmeticSlotMixin {
         && mouseY >= this.topPos + COSMETIC_Y - 1 && mouseY < this.topPos + COSMETIC_Y + 17;
   }
 
-  @Inject(method = "extractSlots", at = @At("TAIL"), require = 0)
+  @Inject(method = "extractSlots(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
+      at = @At("TAIL"), require = 0)
   private void openorigins$drawHelmetSlots(GuiGraphicsExtractor graphics, CallbackInfo ci) {
-    int mouseX = graphics.mouseX();
-    int mouseY = graphics.mouseY();
+    this.openorigins$drawHelmetSlots(graphics,
+        com.openorigins.client.util.VersionCompat.mouseX(graphics),
+        com.openorigins.client.util.VersionCompat.mouseY(graphics));
+  }
+
+  @Inject(method = "extractSlots(Lnet/minecraft/client/gui/GuiGraphicsExtractor;II)V",
+      at = @At("TAIL"), require = 0)
+  private void openorigins$drawHelmetSlotsLegacy(GuiGraphicsExtractor graphics, int mouseX,
+      int mouseY, CallbackInfo ci) {
+    this.openorigins$drawHelmetSlots(graphics, mouseX, mouseY);
+  }
+
+  private void openorigins$drawHelmetSlots(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
     if (!this.openorigins$active()) {
       return;
     }
@@ -164,10 +176,35 @@ public abstract class HelmetCosmeticSlotMixin {
     return !this.openorigins$cosmetic(worn).isEmpty();
   }
 
-  @Inject(method = "extractContents", at = @At("TAIL"), require = 0)
+  @Inject(method = "extractTooltip(Lnet/minecraft/client/gui/GuiGraphicsExtractor;II)V",
+      at = @At("HEAD"), cancellable = true, require = 0)
+  private void openorigins$hideWipedTooltipLegacy(GuiGraphicsExtractor graphics, int mouseX,
+      int mouseY, CallbackInfo ci) {
+    if (com.openorigins.client.util.VersionCompat.hoveredSlotIndex(this) != 5) {
+      return;
+    }
+    if (this.openorigins$wiped()) {
+      ci.cancel();
+    }
+  }
+
+  @Inject(method = "extractContents(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
+      at = @At("TAIL"), require = 0)
   private void openorigins$drawHelmetHighlight(GuiGraphicsExtractor graphics, CallbackInfo ci) {
-    int mouseX = graphics.mouseX();
-    int mouseY = graphics.mouseY();
+    this.openorigins$drawHelmetHighlight(graphics,
+        com.openorigins.client.util.VersionCompat.mouseX(graphics),
+        com.openorigins.client.util.VersionCompat.mouseY(graphics));
+  }
+
+  @Inject(method = "extractContents(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V",
+      at = @At("TAIL"), require = 0)
+  private void openorigins$drawHelmetHighlightLegacy(GuiGraphicsExtractor graphics, int mouseX,
+      int mouseY, float partialTick, CallbackInfo ci) {
+    this.openorigins$drawHelmetHighlight(graphics, mouseX, mouseY);
+  }
+
+  private void openorigins$drawHelmetHighlight(GuiGraphicsExtractor graphics, int mouseX,
+      int mouseY) {
     if (!this.openorigins$active()) {
       return;
     }

@@ -92,8 +92,8 @@ public class OaEmojiPanel implements Renderable, GuiEventListener, NarratableEnt
 
   @Override
   public void extractRenderState(GuiGraphicsExtractor gfx) {
-    int mouseX = gfx.mouseX();
-    int mouseY = gfx.mouseY();
+    int mouseX = com.openorigins.client.util.VersionCompat.mouseX(gfx);
+    int mouseY = com.openorigins.client.util.VersionCompat.mouseY(gfx);
     refresh();
     Font font = Minecraft.getInstance().font;
     com.openorigins.client.util.VersionCompat.blit(gfx, TEX, x, y, 0.0f, 0.0f, BOX_W, BOX_H, TEX_W, TEX_H);
@@ -176,6 +176,18 @@ public class OaEmojiPanel implements Renderable, GuiEventListener, NarratableEnt
   @Override
   public boolean isFocused() {
     return focused;
+  }
+
+  /** 26.2/26.3 Renderable passes the mouse coordinates as arguments. */
+  public void extractRenderState(GuiGraphicsExtractor gfx, int mouseX, int mouseY,
+      float partialTick) {
+    com.openorigins.client.util.VersionCompat.withMouse(mouseX, mouseY, partialTick,
+        () -> this.extractRenderState(gfx));
+  }
+
+  /** 26.2/26.3 NarratableEntry has no trigger argument. */
+  public NarratableEntry.NarrationPriority narrationPriority() {
+    return NarratableEntry.NarrationPriority.HOVERED;
   }
 
   @Override

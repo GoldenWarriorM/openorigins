@@ -47,11 +47,11 @@ public abstract class PauseScreenMixin extends Screen {
       }
     }
     if (anchorRight < 0) return;
-    SpriteIconButton button = SpriteIconButton.builder(
-        Component.translatable("button.openorigins.config"),
-        btn -> this.minecraft.gui.setScreen(new ConfigScreen((PauseScreen) (Object) this)),
-        true)
-        .width(20)
+    SpriteIconButton button = com.openorigins.client.util.VersionCompat.builderWidth(
+        SpriteIconButton.builder(
+            Component.translatable("button.openorigins.config"),
+            btn -> this.minecraft.gui.setScreen(new ConfigScreen((PauseScreen) (Object) this)),
+            true), 20)
         .sprite(new WidgetSprites(ICON_NORMAL, ICON_NORMAL, ICON_FOCUSED), 20, 20)
         .withTootip()
         .build();

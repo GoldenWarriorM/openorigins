@@ -19,8 +19,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Screen.class)
 public abstract class ScreenHudMixin {
   @Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
-      at = @At("TAIL"))
+      at = @At("TAIL"), require = 0)
   private void openorigins$drawBadgerHud(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    openorigins$draw(graphics);
+  }
+
+  @Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V",
+      at = @At("TAIL"), require = 0)
+  private void openorigins$drawBadgerHudLegacy(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+      float partialTick, CallbackInfo ci) {
+    openorigins$draw(graphics);
+  }
+
+  private static void openorigins$draw(GuiGraphicsExtractor graphics) {
     Minecraft mc = Minecraft.getInstance();
     if (mc == null || mc.level == null || mc.player == null
         || !(mc.gui.screen() instanceof AbstractContainerScreen<?>)) {

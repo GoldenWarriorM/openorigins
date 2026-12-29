@@ -6,8 +6,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.ExternalTextureProvider;
-import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 
@@ -103,21 +101,18 @@ public final class ServerPackIcons {
       String name = packPath.substring(packPath.lastIndexOf('/') + 1).replace(".png", "_trimmed")
           + Integer.toHexString(key.hashCode());
       Identifier dest = Identifier.fromNamespaceAndPath("openorigins", "pack/" + name);
-      TextureResources texture;
-      try (NativeImage trimmed = new NativeImage(tw, th, false)) {
+      NativeImage trimmed = new NativeImage(tw, th, false);
+      try {
         for (int y = 0; y < th; y++) {
           for (int x = 0; x < tw; x++) {
             trimmed.setPixel(x, y, raw.getPixel(baseX + minX + x, baseY + minY + y));
           }
         }
-        texture = TextureResources.from2dImage(() -> "openorigins-pack-icon", trimmed);
-      }
-      try {
-        mc.getTextureManager().registerProvider(dest, new ExternalTextureProvider(texture));
       } catch (Throwable t) {
-        texture.close();
+        trimmed.close();
         throw t;
       }
+      VersionCompat.registerTexture(mc, dest, "openorigins-pack-icon", trimmed);
       LoadedIcon icon = new LoadedIcon(dest, tw, th);
       CACHE.put(key, icon);
       return Optional.of(icon);

@@ -441,7 +441,7 @@ public final class HelmetCosmeticTracker {
       net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
       com.google.gson.JsonObject root = new com.google.gson.JsonObject();
       if (!realHelmet.isEmpty() && mc != null && mc.level != null) {
-        var ops = net.minecraft.resources.RegistryOps.create(
+        var ops = com.openorigins.client.util.VersionCompat.registryOps(
             com.mojang.serialization.JsonOps.INSTANCE, mc.level.registryAccess());
         com.google.gson.JsonElement el = net.minecraft.world.item.ItemStack.OPTIONAL_CODEC
             .encodeStart(ops, realHelmet).getOrThrow();
@@ -451,7 +451,7 @@ public final class HelmetCosmeticTracker {
         try {
           net.minecraft.client.Minecraft mc2 = net.minecraft.client.Minecraft.getInstance();
           if (mc2 != null && mc2.level != null) {
-            var ops2 = net.minecraft.resources.RegistryOps.create(
+            var ops2 = com.openorigins.client.util.VersionCompat.registryOps(
                 com.mojang.serialization.JsonOps.INSTANCE, mc2.level.registryAccess());
             com.google.gson.JsonObject seen = new com.google.gson.JsonObject();
             for (java.util.Map.Entry<String, ItemStack> e : SEEN_HEADS.entrySet()) {
@@ -663,7 +663,7 @@ public final class HelmetCosmeticTracker {
       if (mc == null || mc.level == null || !rawSeen.isJsonObject()) {
         return;
       }
-      var ops = net.minecraft.resources.RegistryOps.create(
+      var ops = com.openorigins.client.util.VersionCompat.registryOps(
           com.mojang.serialization.JsonOps.INSTANCE, mc.level.registryAccess());
       for (java.util.Map.Entry<String, com.google.gson.JsonElement> e
           : rawSeen.getAsJsonObject().entrySet()) {
@@ -1112,7 +1112,7 @@ public final class HelmetCosmeticTracker {
       try {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         if (mc != null && mc.level != null) {
-          var ops = net.minecraft.resources.RegistryOps.create(
+          var ops = com.openorigins.client.util.VersionCompat.registryOps(
               com.mojang.serialization.JsonOps.INSTANCE, mc.level.registryAccess());
           ItemStack decoded = net.minecraft.world.item.ItemStack.OPTIONAL_CODEC
               .parse(ops, rawSaved).getOrThrow();

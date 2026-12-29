@@ -158,11 +158,18 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
     }
   }
 
+  /** 26.2/26.3 AbstractSelectionList passes the mouse coordinates as arguments. */
+  public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+      float partialTick) {
+    com.openorigins.client.util.VersionCompat.withMouse(mouseX, mouseY, partialTick,
+        () -> this.extractWidgetRenderState(graphics));
+  }
+
   @Override
   public void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
-      int mouseX = graphics.mouseX();
-      int mouseY = graphics.mouseY();
-      float partialTick = graphics.partialTicks();
+      int mouseX = com.openorigins.client.util.VersionCompat.mouseX(graphics);
+      int mouseY = com.openorigins.client.util.VersionCompat.mouseY(graphics);
+      float partialTick = com.openorigins.client.util.VersionCompat.partialTicks(graphics);
     long now = System.nanoTime();
     if (this.lastFrameNs == 0) {
       this.lastFrameNs = now;
@@ -185,7 +192,7 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
     }
     this.advanceSmoothScroll(dt);
     this.advanceHoverHighlight(graphics, mouseX, mouseY, dt);
-    super.extractWidgetRenderState(graphics);
+    com.openorigins.client.util.VersionCompat.superExtractWidgetRenderState(this, graphics);
     this.drawGroupTrees(graphics);
   }
 
@@ -793,6 +800,16 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
       return 0;
     }
 
+    /** 26.4 content draw; the old-version entry method forwards here. */
+    public abstract void extractContent(GuiGraphicsExtractor graphics, boolean hovered);
+
+    /** 26.2/26.3 AbstractSelectionList.Entry draws with mouse and partial tick. */
+    public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+        boolean hovered, float partialTick) {
+      com.openorigins.client.util.VersionCompat.withMouse(mouseX, mouseY, partialTick,
+          () -> this.extractContent(graphics, hovered));
+    }
+
     /** Subgroup children indent automatically. */
     public static final int GROUP_INDENT = 12;
 
@@ -906,12 +923,11 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
 
     /** Right-aligned reset sprite shared by both row flavors. */
     protected static Button resetButton(FeatureList list, Runnable action) {
-      return SpriteIconButton.builder(
+      return com.openorigins.client.util.VersionCompat.builderWidth(SpriteIconButton.builder(
           Component.translatable("config.openorigins.reset_row"), b -> {
         action.run();
         list.refreshEntries();
-      }, true)
-          .width(20).sprite(RESET_ICON, 8, 8).withTootip().build();
+      }, true), 20).sprite(RESET_ICON, 8, 8).withTootip().build();
     }
 
     @Override
@@ -936,10 +952,10 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
         }
         this.expandButton.setX(gx);
         this.expandButton.setY(this.getContentY());
-        this.expandButton.extractRenderState(graphics);
+        com.openorigins.client.util.VersionCompat.renderWidget(this.expandButton, graphics);
       }
-      this.mainButton.extractRenderState(graphics);
-      this.resetButton.extractRenderState(graphics);
+      com.openorigins.client.util.VersionCompat.renderWidget(this.mainButton, graphics);
+      com.openorigins.client.util.VersionCompat.renderWidget(this.resetButton, graphics);
       net.minecraft.client.gui.Font font = net.minecraft.client.Minecraft.getInstance().font;
       graphics.text(font, this.label(), labelX, this.getContentYMiddle() - 4, 0xFFFFFFFF);
     }
@@ -1186,14 +1202,13 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
           .tooltip(net.minecraft.client.gui.components.Tooltip.create(
               Component.translatable(this.tooltipKey)))
           .build();
-      this.resetButton = SpriteIconButton.builder(
+      this.resetButton = com.openorigins.client.util.VersionCompat.builderWidth(SpriteIconButton.builder(
           Component.translatable("config.openorigins.reset_row"), b -> {
         if (this.reset != null) {
           this.reset.run();
         }
         this.list.refreshEntries();
-      }, true)
-          .width(20).sprite(RESET_ICON, 8, 8).withTootip().build();
+      }, true), 20).sprite(RESET_ICON, 8, 8).withTootip().build();
       this.refreshEntry();
     }
 
@@ -1235,13 +1250,13 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
       if (this.reset != null) {
         this.resetButton.setX(this.list.getRowRight() - this.resetButton.getWidth());
         this.resetButton.setY(this.getContentY());
-        this.resetButton.extractRenderState(graphics);
+        com.openorigins.client.util.VersionCompat.renderWidget(this.resetButton, graphics);
         this.button.setX(this.resetButton.getX() - 4 - this.button.getWidth());
       } else {
         this.button.setX(this.list.getRowRight() - this.button.getWidth());
       }
       this.button.setY(this.getContentY());
-      this.button.extractRenderState(graphics);
+      com.openorigins.client.util.VersionCompat.renderWidget(this.button, graphics);
       net.minecraft.client.gui.Font font = net.minecraft.client.Minecraft.getInstance().font;
       Component label = Component.translatable(this.labelKey);
       if (this.suffix != null) {
@@ -1348,13 +1363,12 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
         DRAFTS.remove(this.labelKey);
         this.list.refreshEntries();
       }).bounds(0, 0, 20, 20).build();
-      this.resetButton = SpriteIconButton.builder(
+      this.resetButton = com.openorigins.client.util.VersionCompat.builderWidth(SpriteIconButton.builder(
           Component.translatable("config.openorigins.reset_row"), b -> {
         this.set.accept(this.defaultValue);
         DRAFTS.remove(this.labelKey);
         this.list.refreshEntries();
-      }, true)
-          .width(20).sprite(RESET_ICON, 8, 8).withTootip().build();
+      }, true), 20).sprite(RESET_ICON, 8, 8).withTootip().build();
       // The hint key used to be accepted and dropped: a numeric row is only
       // understandable on hover, so every control carries it.
       Tooltip hint = Tooltip.create(Component.translatable(this.tooltipKey));
@@ -1455,7 +1469,7 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
           this.field.setHighlightPos(this.field.getCursorPosition());
         } catch (Throwable ignored) {
         }
-        this.field.extractRenderState(graphics);
+        com.openorigins.client.util.VersionCompat.renderWidget(this.field, graphics);
         net.minecraft.client.gui.Font ff = net.minecraft.client.Minecraft.getInstance().font;
         String fv = this.field.getValue();
         int fw = ff.width(fv);
@@ -1466,9 +1480,9 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
           ? this.field.getX() - 4 - this.minusButton.getWidth()
           : this.plusButton.getX() - 4 - this.minusButton.getWidth());
       this.minusButton.setY(this.getContentY());
-      this.plusButton.extractRenderState(graphics);
-      this.minusButton.extractRenderState(graphics);
-      this.resetButton.extractRenderState(graphics);
+      com.openorigins.client.util.VersionCompat.renderWidget(this.plusButton, graphics);
+      com.openorigins.client.util.VersionCompat.renderWidget(this.minusButton, graphics);
+      com.openorigins.client.util.VersionCompat.renderWidget(this.resetButton, graphics);
       net.minecraft.client.gui.Font font = net.minecraft.client.Minecraft.getInstance().font;
       Component label = Component.translatable(this.labelKey);
       graphics.text(font, label, this.getContentX(),
@@ -1584,7 +1598,7 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
       int right = this.list.getRowRight();
       this.removeButton.setX(right - 20);
       this.removeButton.setY(this.getContentY());
-      this.removeButton.extractRenderState(graphics);
+      com.openorigins.client.util.VersionCompat.renderWidget(this.removeButton, graphics);
       net.minecraft.client.gui.Font font = net.minecraft.client.Minecraft.getInstance().font;
       graphics.text(font, Component.literal(this.address), this.getContentX(),
           this.getContentYMiddle() - 4, 0xFFFFFFFF);
@@ -1658,9 +1672,9 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
       if (this.field != null) {
         this.field.setX(right - 20 - 4 - 220);
         this.field.setY(this.getContentY());
-        this.field.extractRenderState(graphics);
+        com.openorigins.client.util.VersionCompat.renderWidget(this.field, graphics);
       }
-      this.addButton.extractRenderState(graphics);
+      com.openorigins.client.util.VersionCompat.renderWidget(this.addButton, graphics);
       net.minecraft.client.gui.Font font = net.minecraft.client.Minecraft.getInstance().font;
       graphics.text(font, Component.translatable("config.openorigins.servers_add"),
           this.getContentX(), this.getContentYMiddle() - 4, 0xFFFFFFFF);

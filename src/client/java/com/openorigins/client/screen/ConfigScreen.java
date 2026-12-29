@@ -64,7 +64,8 @@ public class ConfigScreen extends Screen {
     FeatureList list = new FeatureList(this.minecraft, this.width,
         this.layout.getContentHeight(), this.layout.getHeaderHeight(), tab);
     list.scrollToSection(tab);
-    return new ConfigTabPage(list, this.layout);
+    return new ConfigTabPage(tab, Component.translatable(tab.getTitleKey()), list,
+        this.layout);
   }
 
   private int panelWidth() {
@@ -259,13 +260,20 @@ public class ConfigScreen extends Screen {
     return super.keyPressed(event);
   }
 
+  /** 26.2/26.3 Screen passes the mouse coordinates as arguments. */
+  public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int mouseX,
+      int mouseY, float partialTick) {
+    com.openorigins.client.util.VersionCompat.withMouse(mouseX, mouseY, partialTick,
+        () -> this.extractRenderState(graphics));
+  }
+
   @Override
   public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor graphics) {
-    int mouseX = graphics.mouseX();
-    int mouseY = graphics.mouseY();
-    float partialTick = graphics.partialTicks();
+    int mouseX = com.openorigins.client.util.VersionCompat.mouseX(graphics);
+    int mouseY = com.openorigins.client.util.VersionCompat.mouseY(graphics);
+    float partialTick = com.openorigins.client.util.VersionCompat.partialTicks(graphics);
     this.drawTabHighlight(graphics, mouseX, mouseY);
-    super.extractRenderState(graphics);
+    com.openorigins.client.util.VersionCompat.superExtractRenderState(this, graphics);
     // The tab rows paint their own dark shade, so the accent bar must come
     // after them or it is dimmed to a brown line.
     this.drawSelectionBar(graphics);
@@ -290,14 +298,20 @@ public class ConfigScreen extends Screen {
       this.rowW = w;
     }
 
+    public void extractWidgetRenderState(net.minecraft.client.gui.GuiGraphicsExtractor graphics,
+        int mouseX, int mouseY, float partialTick) {
+      com.openorigins.client.util.VersionCompat.withMouse(mouseX, mouseY, partialTick,
+          () -> this.extractWidgetRenderState(graphics));
+    }
+
     @Override
     public void extractWidgetRenderState(net.minecraft.client.gui.GuiGraphicsExtractor graphics) {
-      int mouseX = graphics.mouseX();
-      int mouseY = graphics.mouseY();
-      float partialTick = graphics.partialTicks();
+      int mouseX = com.openorigins.client.util.VersionCompat.mouseX(graphics);
+      int mouseY = com.openorigins.client.util.VersionCompat.mouseY(graphics);
+      float partialTick = com.openorigins.client.util.VersionCompat.partialTicks(graphics);
       int top = this.getY() - SEARCH_TEXT_SHIFT;
       graphics.fill(this.rowX, top, this.rowX + this.rowW, top + SEARCH_H, 0x60000000);
-      super.extractWidgetRenderState(graphics);
+      com.openorigins.client.util.VersionCompat.superExtractWidgetRenderState(this, graphics);
     }
   }
 
@@ -306,7 +320,7 @@ public class ConfigScreen extends Screen {
     if (this.clearButton == null || this.searchBox == null) {
       return;
     }
-    this.clearButton.setVisible(!this.searchBox.getValue().isEmpty());
+    com.openorigins.client.util.VersionCompat.setVisible(this.clearButton, !this.searchBox.getValue().isEmpty());
   }
 
   /** Borderless cross at the field's right edge: flat, tone-matched, hover-lit. */
@@ -326,6 +340,13 @@ public class ConfigScreen extends Screen {
       } catch (Throwable ignored) {
       }
       this.action.run();
+    }
+
+    public void extractWidgetRenderState(
+        net.minecraft.client.gui.GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+        float partialTick) {
+      com.openorigins.client.util.VersionCompat.withMouse(mouseX, mouseY, partialTick,
+          () -> this.extractWidgetRenderState(graphics));
     }
 
     @Override

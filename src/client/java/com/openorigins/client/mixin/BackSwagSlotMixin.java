@@ -145,10 +145,22 @@ public abstract class BackSwagSlotMixin {
         && mouseY >= this.topPos + SLOT_Y - 1 && mouseY < this.topPos + SLOT_Y + 17;
   }
 
-  @Inject(method = "extractSlots", at = @At("TAIL"), require = 0)
+  @Inject(method = "extractSlots(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
+      at = @At("TAIL"), require = 0)
   private void openorigins$drawSlot(GuiGraphicsExtractor graphics, CallbackInfo ci) {
-    int mouseX = graphics.mouseX();
-    int mouseY = graphics.mouseY();
+    this.openorigins$drawSlot(graphics,
+        com.openorigins.client.util.VersionCompat.mouseX(graphics),
+        com.openorigins.client.util.VersionCompat.mouseY(graphics));
+  }
+
+  @Inject(method = "extractSlots(Lnet/minecraft/client/gui/GuiGraphicsExtractor;II)V",
+      at = @At("TAIL"), require = 0)
+  private void openorigins$drawSlotLegacy(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+      CallbackInfo ci) {
+    this.openorigins$drawSlot(graphics, mouseX, mouseY);
+  }
+
+  private void openorigins$drawSlot(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
     ItemStack stack = this.openorigins$backStack();
     if (stack.isEmpty()) {
       return;
@@ -163,10 +175,22 @@ public abstract class BackSwagSlotMixin {
     graphics.itemDecorations(Minecraft.getInstance().font, stack, x, y);
   }
 
-  @Inject(method = "extractContents", at = @At("TAIL"), require = 0)
+  @Inject(method = "extractContents(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
+      at = @At("TAIL"), require = 0)
   private void openorigins$drawHighlight(GuiGraphicsExtractor graphics, CallbackInfo ci) {
-    int mouseX = graphics.mouseX();
-    int mouseY = graphics.mouseY();
+    this.openorigins$drawHighlight(graphics,
+        com.openorigins.client.util.VersionCompat.mouseX(graphics),
+        com.openorigins.client.util.VersionCompat.mouseY(graphics));
+  }
+
+  @Inject(method = "extractContents(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V",
+      at = @At("TAIL"), require = 0)
+  private void openorigins$drawHighlightLegacy(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+      float partialTick, CallbackInfo ci) {
+    this.openorigins$drawHighlight(graphics, mouseX, mouseY);
+  }
+
+  private void openorigins$drawHighlight(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
     ItemStack stack = this.openorigins$backStack();
     if (stack.isEmpty() || !this.openorigins$isHovering(mouseX, mouseY)) {
       return;

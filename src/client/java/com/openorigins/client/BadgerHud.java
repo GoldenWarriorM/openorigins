@@ -246,6 +246,11 @@ public final class BadgerHud implements net.fabricmc.fabric.api.client.rendering
     }
   }
 
+  /** 26.2/26.3 Fabric API still passes the tick delta. */
+  public void extractRenderState(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker delta) {
+    this.extractRenderState(graphics);
+  }
+
   @Override
   public void extractRenderState(GuiGraphicsExtractor graphics) {
     Minecraft mc = Minecraft.getInstance();

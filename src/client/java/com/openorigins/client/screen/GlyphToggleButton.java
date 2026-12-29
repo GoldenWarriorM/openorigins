@@ -33,11 +33,18 @@ public class GlyphToggleButton extends AbstractWidget {
     }
   }
 
+  /** 26.2/26.3 widgets pass the mouse coordinates as arguments. */
+  protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+      float partialTick) {
+    com.openorigins.client.util.VersionCompat.withMouse(mouseX, mouseY, partialTick,
+        () -> this.extractWidgetRenderState(graphics));
+  }
+
   @Override
   protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
-      int mouseX = graphics.mouseX();
-      int mouseY = graphics.mouseY();
-      float partialTick = graphics.partialTicks();
+      int mouseX = com.openorigins.client.util.VersionCompat.mouseX(graphics);
+      int mouseY = com.openorigins.client.util.VersionCompat.mouseY(graphics);
+      float partialTick = com.openorigins.client.util.VersionCompat.partialTicks(graphics);
     int color = !this.active ? 0xFFA0A0A0
         : this.isHovered() ? 0xFFFFFF55 : 0xFFFFFFFF;
     net.minecraft.client.gui.Font font = net.minecraft.client.Minecraft.getInstance().font;

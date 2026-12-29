@@ -56,13 +56,13 @@ public abstract class TitleScreenMixin extends Screen {
         }
       }
     }
-    SpriteIconButton button = SpriteIconButton.builder(
-        Component.translatable("button.openorigins.quickjoin"),
-        btn -> QuickJoin.join((TitleScreen) (Object) this),
-        true)
-        .width(20)
-        .sprite(new WidgetSprites(JOIN_ICON, JOIN_ICON_HOVERED, JOIN_ICON), 14, 15)
-        .tooltip(Component.translatable("button.openorigins.quickjoin_hint"))
+    SpriteIconButton button = com.openorigins.client.util.VersionCompat.builderTooltip(
+        com.openorigins.client.util.VersionCompat.builderWidth(SpriteIconButton.builder(
+            Component.translatable("button.openorigins.quickjoin"),
+            btn -> QuickJoin.join((TitleScreen) (Object) this),
+            true), 20)
+        .sprite(new WidgetSprites(JOIN_ICON, JOIN_ICON_HOVERED, JOIN_ICON), 14, 15),
+        Component.translatable("button.openorigins.quickjoin_hint"))
         .build();
     if (anchorRight >= 0) {
       button.setX(anchorRight + 4);

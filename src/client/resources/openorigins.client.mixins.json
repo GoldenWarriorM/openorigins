@@ -1,6 +1,7 @@
 {
   "required": true,
   "package": "com.openorigins.client.mixin",
+  "plugin": "com.openorigins.client.mixin.OpenOriginsMixinPlugin",
   "compatibilityLevel": "JAVA_25",
   "client": [
     "ArmorStandPoseTrackerMixin",
@@ -8,6 +9,7 @@
     "AvatarBackItemMixin",
     "AvatarStateMixin",
     "AutoCompletionMixin",
+    "AutoCompletionLegacyMixin",
     "BackSwagSlotMixin",
     "ChatScreenAccessor",
     "CommandSuggestionsMixin",

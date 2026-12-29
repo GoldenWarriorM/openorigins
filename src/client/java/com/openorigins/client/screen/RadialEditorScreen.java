@@ -470,17 +470,30 @@ public final class RadialEditorScreen extends Screen {
     return super.mouseReleased(event);
   }
 
+  /** 26.2/26.3 Screen passes the mouse coordinates as arguments. */
+  public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+      float partialTick) {
+    com.openorigins.client.util.VersionCompat.withMouse(mouseX, mouseY, partialTick,
+        () -> this.extractBackground(graphics));
+  }
+
   @Override
   public void extractBackground(GuiGraphicsExtractor graphics) {
     this.extractTransparentBackground(graphics);
   }
 
+  public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+      float partialTick) {
+    com.openorigins.client.util.VersionCompat.withMouse(mouseX, mouseY, partialTick,
+        () -> this.extractRenderState(graphics));
+  }
+
   @Override
   public void extractRenderState(GuiGraphicsExtractor graphics) {
-    int mouseX = graphics.mouseX();
-    int mouseY = graphics.mouseY();
-    float partialTick = graphics.partialTicks();
-    super.extractRenderState(graphics);
+    int mouseX = com.openorigins.client.util.VersionCompat.mouseX(graphics);
+    int mouseY = com.openorigins.client.util.VersionCompat.mouseY(graphics);
+    float partialTick = com.openorigins.client.util.VersionCompat.partialTicks(graphics);
+    com.openorigins.client.util.VersionCompat.superExtractRenderState(this, graphics);
     Minecraft mc = Minecraft.getInstance();
 
     // Ring: dotted circle, so an empty spot still reads as "put something here".
@@ -703,6 +716,12 @@ public final class RadialEditorScreen extends Screen {
       }
       add(this.action);
       return true;
+    }
+
+    public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+        boolean hovered, float partialTick) {
+      com.openorigins.client.util.VersionCompat.withMouse(mouseX, mouseY, partialTick,
+          () -> this.extractContent(graphics, hovered));
     }
 
     @Override

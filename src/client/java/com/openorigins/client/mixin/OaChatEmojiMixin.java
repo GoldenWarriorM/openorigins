@@ -15,6 +15,8 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArgs;
+import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -77,7 +79,40 @@ public abstract class OaChatEmojiMixin extends net.minecraft.client.gui.screens.
     }
   }
 
+  @Unique
+  private int openorigins$mouseX;
+  @Unique
+  private int openorigins$mouseY;
+
+  @Unique
+  private boolean openorigins$panelHovered() {
+    if (openorigins$emojiPanel == null) return false;
+    try {
+      return openorigins$emojiPanel.isMouseOver(openorigins$mouseX, openorigins$mouseY);
+    } catch (Throwable t) {
+      return false;
+    }
+  }
+
+  @Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V",
+      at = @At("HEAD"), require = 0)
+  private void openorigins$trackMouse(net.minecraft.client.gui.GuiGraphicsExtractor graphics,
+      int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+    openorigins$mouseX = mouseX;
+    openorigins$mouseY = mouseY;
+  }
+
   /** Blinds chat-history hover while the emoji box is hovered (no bleed-through). */
+  @ModifyArgs(method = "extractRenderState", at = @At(value = "INVOKE",
+      target = "Lnet/minecraft/client/gui/components/ChatComponent;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V"), require = 0)
+  private void openorigins$blindHistoryHoverLegacy(Args args) {
+    if (openorigins$panelHovered()) {
+      args.set(3, -999);
+      args.set(4, -999);
+    }
+  }
+
+  /** Blinds chat-history hover on 26.4, where mouse live on the graphics object. */
   @org.spongepowered.asm.mixin.injection.Redirect(
       method = "extractRenderState",
       at = @At(value = "INVOKE",
@@ -89,8 +124,10 @@ public abstract class OaChatEmojiMixin extends net.minecraft.client.gui.screens.
       int ticks, net.minecraft.client.gui.components.ChatComponent.DisplayMode mode,
       boolean cursor) {
     if (openorigins$emojiPanel != null
-        && openorigins$emojiPanel.isMouseOver(graphics.mouseX(), graphics.mouseY())) {
-      graphics.extractWithoutMouse(
+        && openorigins$emojiPanel.isMouseOver(
+            com.openorigins.client.util.VersionCompat.mouseX(graphics),
+            com.openorigins.client.util.VersionCompat.mouseY(graphics))) {
+      com.openorigins.client.util.VersionCompat.extractWithoutMouse(graphics,
           () -> chat.extractRenderState(graphics, font, ticks, mode, cursor));
       return;
     }

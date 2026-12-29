@@ -433,7 +433,7 @@ public final class AuctionPriceDb {
       try {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         if (mc != null && mc.level != null) {
-          var ops = net.minecraft.resources.RegistryOps.create(
+          var ops = com.openorigins.client.util.VersionCompat.registryOps(
               com.mojang.serialization.JsonOps.INSTANCE, mc.level.registryAccess());
           ItemStack decoded = net.minecraft.world.item.ItemStack.OPTIONAL_CODEC
               .parse(ops, e.iconRaw).getOrThrow();
@@ -545,7 +545,7 @@ public final class AuctionPriceDb {
   public static synchronized void save() {
     try {
       net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-      var ops = (mc != null && mc.level != null) ? net.minecraft.resources.RegistryOps.create(
+      var ops = (mc != null && mc.level != null) ? com.openorigins.client.util.VersionCompat.registryOps(
           com.mojang.serialization.JsonOps.INSTANCE, mc.level.registryAccess()) : null;
       JsonObject root = new JsonObject();
       JsonArray excl = new JsonArray();

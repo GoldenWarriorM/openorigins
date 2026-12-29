@@ -81,6 +81,13 @@ public class HomeIconButton extends AbstractButton {
     this.defaultButtonNarrationText(output);
   }
 
+  /** 26.2/26.3 AbstractButton passes the mouse coordinates as arguments. */
+  protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+      float partialTick) {
+    com.openorigins.client.util.VersionCompat.withMouse(mouseX, mouseY, partialTick,
+        () -> this.extractContents(graphics));
+  }
+
   @Override
   protected void extractContents(GuiGraphicsExtractor graphics) {
     int dw = this.getWidth();

@@ -11,8 +11,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.core.Holder;
-import net.minecraft.core.HolderGetter;
-import net.minecraft.core.registries.IdMapProvider;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
@@ -85,8 +83,8 @@ public final class LegacyTranslator {
     // Same read as Origins Enhanced: the plain client codec over the rest of the frame.
     // The 1.21 item ids and the shifted component ids are only a fallback for the
     // packets that this codec cannot consume completely.
-    HolderGetter.Provider registries = buf.registries();
-    IdMapProvider ids = buf.ids();
+    Object registries = com.openorigins.client.util.VersionCompat.registriesOf(buf);
+    Object ids = com.openorigins.client.util.VersionCompat.idsOf(buf);
     ItemStack modern = decodeModern(raw, registries, ids);
     if (modern != null) {
       if (loggedNumbering.compareAndSet(false, true)) {
@@ -108,8 +106,7 @@ public final class LegacyTranslator {
     return legacy;
   }
 
-  private static ItemStack decodeLegacy(byte[] raw, HolderGetter.Provider registries,
-      IdMapProvider ids) {
+  private static ItemStack decodeLegacy(byte[] raw, Object registries, Object ids) {
     for (Map<Integer, String> numbering : NUMBERING_MAPS) {
       try {
         return decodeRaw(raw, numbering, registries, ids);
@@ -120,11 +117,11 @@ public final class LegacyTranslator {
   }
 
   /** Plain vanilla read, as the current server sends it to Origins Enhanced. */
-  private static ItemStack decodeModern(byte[] raw, HolderGetter.Provider registries,
-      IdMapProvider ids) {
+  private static ItemStack decodeModern(byte[] raw, Object registries, Object ids) {
     try {
-      RegistryFriendlyByteBuf buf =
-          new RegistryFriendlyByteBuf(Unpooled.wrappedBuffer(raw), registries, ids);
+      RegistryFriendlyByteBuf buf = (RegistryFriendlyByteBuf)
+          com.openorigins.client.util.VersionCompat.registryBuf(
+              Unpooled.wrappedBuffer(raw), registries, ids);
       ItemStack stack = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
       return buf.readableBytes() == 0 ? stack : null;
     } catch (RuntimeException e) {
@@ -133,9 +130,10 @@ public final class LegacyTranslator {
   }
 
   private static ItemStack decodeRaw(byte[] raw, Map<Integer, String> numbering,
-      HolderGetter.Provider registries, IdMapProvider ids) {
-    RegistryFriendlyByteBuf buf =
-        new RegistryFriendlyByteBuf(Unpooled.wrappedBuffer(raw), registries, ids);
+      Object registries, Object ids) {
+    RegistryFriendlyByteBuf buf = (RegistryFriendlyByteBuf)
+        com.openorigins.client.util.VersionCompat.registryBuf(
+            Unpooled.wrappedBuffer(raw), registries, ids);
     int count = buf.readVarInt();
     if (count <= 0) {
       return ItemStack.EMPTY;
@@ -165,7 +163,7 @@ public final class LegacyTranslator {
           hidden.add(componentType(buf.readVarInt(), numbering));
         }
         patch.set(DataComponents.TOOLTIP_DISPLAY,
-            new net.minecraft.world.item.component.TooltipDisplay(true, hideTooltip, hidden));
+            com.openorigins.client.util.VersionCompat.tooltipDisplay(hideTooltip, hidden));
         continue;
       }
       decodeInto(patch, type, buf);
@@ -184,7 +182,7 @@ public final class LegacyTranslator {
    * The server shows vanilla clients a stand-in item and puts the real one, with
    * the model the pack draws, into custom data.
    */
-  private static ItemStack withPolymerStack(ItemStack outer, HolderGetter.Provider registries) {
+  private static ItemStack withPolymerStack(ItemStack outer, Object registries) {
     CustomData data = outer.get(DataComponents.CUSTOM_DATA);
     if (data == null) {
       return outer;
@@ -199,7 +197,8 @@ public final class LegacyTranslator {
     stackTag.putString("id", id);
     stackTag.putInt("count", 1);
     stackTag.put("components", components);
-    var parsed = ItemStack.CODEC.parse(RegistryOps.create(NbtOps.INSTANCE, registries), stackTag);
+    var parsed = ItemStack.CODEC.parse(
+        com.openorigins.client.util.VersionCompat.registryOps(registries), stackTag);
     if (parsed.result().isPresent()) {
       return parsed.result().get();
     }
@@ -223,13 +222,14 @@ public final class LegacyTranslator {
   }
 
   private static ItemStack lenientStack(String id, CompoundTag components,
-      HolderGetter.Provider registries) {
+      Object registries) {
     Identifier name = Identifier.tryParse(id);
     if (name == null || !BuiltInRegistries.ITEM.containsKey(name)) {
       return null;
     }
     ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.getValue(name));
-    RegistryOps<net.minecraft.nbt.Tag> ops = RegistryOps.create(NbtOps.INSTANCE, registries);
+    RegistryOps<net.minecraft.nbt.Tag> ops =
+        com.openorigins.client.util.VersionCompat.registryOps(registries);
     for (String key : components.keySet()) {
       Identifier componentId = Identifier.tryParse(key);
       if (componentId == null || !BuiltInRegistries.DATA_COMPONENT_TYPE.containsKey(componentId)) {

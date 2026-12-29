@@ -181,11 +181,18 @@ public class HudPositionScreen extends Screen {
     return super.mouseReleased(event);
   }
 
+  /** 26.2/26.3 Screen passes the mouse coordinates as arguments. */
+  public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+      float partialTick) {
+    com.openorigins.client.util.VersionCompat.withMouse(mouseX, mouseY, partialTick,
+        () -> this.extractRenderState(graphics));
+  }
+
   @Override
   public void extractRenderState(GuiGraphicsExtractor graphics) {
-    int mouseX = graphics.mouseX();
-    int mouseY = graphics.mouseY();
-    float partialTick = graphics.partialTicks();
+    int mouseX = com.openorigins.client.util.VersionCompat.mouseX(graphics);
+    int mouseY = com.openorigins.client.util.VersionCompat.mouseY(graphics);
+    float partialTick = com.openorigins.client.util.VersionCompat.partialTicks(graphics);
     Minecraft mc = Minecraft.getInstance();
     if (mc != null) {
       Font font = mc.font;
@@ -212,7 +219,7 @@ public class HudPositionScreen extends Screen {
       drawDot(graphics, p[0], p[1], 0xFFFFFFFF);
       drawLine(graphics, a[0], a[1], p[0], p[1]);
     }
-    super.extractRenderState(graphics);
+    com.openorigins.client.util.VersionCompat.superExtractRenderState(this, graphics);
   }
 
   private static void drawDot(GuiGraphicsExtractor graphics, int x, int y, int color) {

@@ -94,6 +94,10 @@ class ProjectMetadataTest {
           .map(n -> n.substring(0, n.length() - ".java".length()))
           .toList());
     }
+    if (root.has("plugin")) {
+      String plugin = root.get("plugin").getAsString();
+      files.remove(plugin.substring(plugin.lastIndexOf('.') + 1));
+    }
 
     Set<String> notListed = new TreeSet<>(files);
     notListed.removeAll(listed);

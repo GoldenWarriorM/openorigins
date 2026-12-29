@@ -384,9 +384,9 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
 
   /** Reset-style sprite button: same look as the settings rows, 14x14. */
   private Button refreshButton(int x, int y, String tooltip, Runnable action) {
-    Button button = SpriteIconButton.builder(
-        Component.translatable(tooltip), b -> action.run(), true)
-        .size(REFRESH_W, REFRESH_H).sprite(REFRESH_ICON, 8, 8).withTootip().build();
+    Button button = com.openorigins.client.util.VersionCompat.builderSize(SpriteIconButton.builder(
+        Component.translatable(tooltip), b -> action.run(), true), REFRESH_W, REFRESH_H)
+        .sprite(REFRESH_ICON, 8, 8).withTootip().build();
     button.setX(x);
     button.setY(y);
     return button;
@@ -517,7 +517,8 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     for (PlacedCell p : this.homeCells) {
       int offset = p.col() - this.page * this.visibleCols;
       p.widget().setX(this.panelX + offset * cellW);
-      p.widget().setVisible(offset >= 0 && offset < this.visibleCols);
+      com.openorigins.client.util.VersionCompat.setVisible(p.widget(),
+          offset >= 0 && offset < this.visibleCols);
     }
   }
 
@@ -703,13 +704,20 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
     }
   }
 
+  /** 26.2/26.3 Screen passes the mouse coordinates as arguments. */
+  public void extractRenderState(GuiGraphicsExtractor extractor, int mouseX, int mouseY,
+      float partialTick) {
+    com.openorigins.client.util.VersionCompat.withMouse(mouseX, mouseY, partialTick,
+        () -> this.extractRenderState(extractor));
+  }
+
   @Override
   public void extractRenderState(GuiGraphicsExtractor extractor) {
-    int mouseX = extractor.mouseX();
-    int mouseY = extractor.mouseY();
+    int mouseX = com.openorigins.client.util.VersionCompat.mouseX(extractor);
+    int mouseY = com.openorigins.client.util.VersionCompat.mouseY(extractor);
     extractor.fill(0, 0, this.width, this.height, 0xA0000000);
     this.drawHoverHighlight(extractor, mouseX, mouseY);
-    super.extractRenderState(extractor);
+    com.openorigins.client.util.VersionCompat.superExtractRenderState(this, extractor);
     for (TextLabel label : this.textLabels) {
       int tw = this.font.width(label.text());
       extractor.text(this.font, label.text(), label.centerX() - tw / 2, label.y(),
@@ -890,16 +898,7 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
   }
 
   private boolean leftDown() {
-    Minecraft mc = Minecraft.getInstance();
-    if (mc == null || mc.mouseHandler == null) {
-      return false;
-    }
-    try (org.lwjgl.system.MemoryStack stack = org.lwjgl.system.MemoryStack.stackPush()) {
-      java.nio.FloatBuffer x = stack.mallocFloat(1);
-      java.nio.FloatBuffer y = stack.mallocFloat(1);
-      int state = org.lwjgl.sdl.SDLMouse.SDL_GetMouseState(x, y);
-      return (state & org.lwjgl.sdl.SDLMouse.SDL_BUTTON_LMASK) != 0;
-    }
+    return com.openorigins.client.util.VersionCompat.isLeftMousePressed();
   }
 
   @Override
@@ -1227,11 +1226,17 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
       }
     }
 
+    public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+        float partialTick) {
+      com.openorigins.client.util.VersionCompat.withMouse(mouseX, mouseY, partialTick,
+          () -> this.extractWidgetRenderState(graphics));
+    }
+
     @Override
     protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
-      int mouseX = graphics.mouseX();
-      int mouseY = graphics.mouseY();
-      float partialTick = graphics.partialTicks();
+      int mouseX = com.openorigins.client.util.VersionCompat.mouseX(graphics);
+      int mouseY = com.openorigins.client.util.VersionCompat.mouseY(graphics);
+      float partialTick = com.openorigins.client.util.VersionCompat.partialTicks(graphics);
       // Nothing to draw: the hover fill and the icons are drawn elsewhere.
     }
 
@@ -1278,6 +1283,12 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
       this.defaultButtonNarrationText(output);
     }
 
+    public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+        float partialTick) {
+      com.openorigins.client.util.VersionCompat.withMouse(mouseX, mouseY, partialTick,
+          () -> this.extractContents(graphics));
+    }
+
     @Override
     protected void extractContents(GuiGraphicsExtractor graphics) {
       float aspect = this.texW / (float) this.texH;
@@ -1307,7 +1318,7 @@ public class TeleportMenuScreen extends Screen implements HomePanelHost {
             this.overlay.height());
       }
       boolean inSector = this.sectorHover != null
-          && this.sectorHover.test((double) graphics.mouseX(), (double) graphics.mouseY());
+          && this.sectorHover.test((double) com.openorigins.client.util.VersionCompat.mouseX(graphics), (double) com.openorigins.client.util.VersionCompat.mouseY(graphics));
       if (this.isHovered() || this.isFocused() || inSector) {
         int x0 = this.getX() - 1;
         int y0 = this.getY() - 1;

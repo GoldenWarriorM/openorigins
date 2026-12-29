@@ -48,11 +48,18 @@ public class SideTabButton extends AbstractWidget {
     return true;
   }
 
+  /** 26.2/26.3 widgets pass the mouse coordinates as arguments. */
+  protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+      float partialTick) {
+    com.openorigins.client.util.VersionCompat.withMouse(mouseX, mouseY, partialTick,
+        () -> this.extractWidgetRenderState(graphics));
+  }
+
   @Override
   protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
-      int mouseX = graphics.mouseX();
-      int mouseY = graphics.mouseY();
-      float partialTick = graphics.partialTicks();
+      int mouseX = com.openorigins.client.util.VersionCompat.mouseX(graphics);
+      int mouseY = com.openorigins.client.util.VersionCompat.mouseY(graphics);
+      float partialTick = com.openorigins.client.util.VersionCompat.partialTicks(graphics);
     int x = this.getX();
     int y = this.getY();
     int w = this.width;

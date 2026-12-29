@@ -23,8 +23,8 @@ public class OaEmojiToggle implements Renderable, GuiEventListener, NarratableEn
 
   @Override
   public void extractRenderState(GuiGraphicsExtractor gfx) {
-    int mouseX = gfx.mouseX();
-    int mouseY = gfx.mouseY();
+    int mouseX = com.openorigins.client.util.VersionCompat.mouseX(gfx);
+    int mouseY = com.openorigins.client.util.VersionCompat.mouseY(gfx);
     com.openorigins.client.util.VersionCompat.blit(gfx, OaEmojiPanel.TEX, x, y, 122.0f, 0.0f, 16, 16, OaEmojiPanel.TEX_W, OaEmojiPanel.TEX_H);
   }
 
@@ -57,6 +57,18 @@ public class OaEmojiToggle implements Renderable, GuiEventListener, NarratableEn
   @Override
   public boolean isFocused() {
     return focused;
+  }
+
+  /** 26.2/26.3 Renderable passes the mouse coordinates as arguments. */
+  public void extractRenderState(GuiGraphicsExtractor gfx, int mouseX, int mouseY,
+      float partialTick) {
+    com.openorigins.client.util.VersionCompat.withMouse(mouseX, mouseY, partialTick,
+        () -> this.extractRenderState(gfx));
+  }
+
+  /** 26.2/26.3 NarratableEntry has no trigger argument. */
+  public NarratableEntry.NarrationPriority narrationPriority() {
+    return NarratableEntry.NarrationPriority.HOVERED;
   }
 
   @Override
