@@ -32,6 +32,7 @@ public class OpenOriginsClient implements ClientModInitializer {
     OriginStateTracker.INSTANCE.setup();
     RemoteRegistry.get().fetchAsync();
     FeatureRegistry.registerAll();
+    com.openorigins.client.selftest.ShimSelfTest.registerIfEnabled();
     com.openorigins.client.util.DebugLog.info("[OpenOrigins] initialized: dev={}, connected={}", net.fabricmc.loader.api.FabricLoader.getInstance().isDevelopmentEnvironment(), ConnectionUtil.isConnected());
     if (Minecraft.getInstance() == null) com.openorigins.client.util.DebugLog.info("[OpenOrigins] pre-window init OK");
   }
