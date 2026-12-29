@@ -1,10 +1,63 @@
 # Changelog
 
-## [Unreleased]
+## [2.1.0] — 2026-12-29
+
+First stable release of 2.1.0. One jar supports Minecraft **26.2**, **26.3** and **26.4.1**.
+
+## Highlights
+
+- One jar for Minecraft 26.2, 26.3 and 26.4.1.
+- Radial menu editor, custom buttons, icon picker and homes grid.
+- Homes and worlds refresh modes, with refresh buttons in the teleport menu.
+
+## Added
+
+- **Homes and worlds refresh**: a new setting with three modes. `Background` fetches
+  at any time. `While open` fetches only with the teleport menu open, and cancels the
+  request when you close it. `Manual only` waits for the refresh buttons.
+- **Teleport menu**: refresh buttons beside the `Homes` and `Worlds` titles.
+- **Auto expand /ah view**: a new setting, off by default. Turn it on to click the
+  auction house's Expand View button for you, so the wide list opens at once.
+- **Radial menu editor**: move, spin, add, edit or remove ring buttons.
+- **Custom buttons**: any command, optional cooldown, your own picture.
+- **Icon picker**: your PNGs and the pack's icons, with search.
+- **Homes grid**: up to 21 slots, swipe or scroll to page.
+- **Gestures Compatibility**: gestures render as the player's own body.
+- **Social Menu Filter**: no emoji placeholders or NPC pseudo-players.
+- **Auto Completion Enhancements**: correct emoji, mention and word completion in chat.
 
 ## Changed
 
-- **Minecraft 26.4.1**: added support for Minecraft 26.4.1 (Fabric Loader 0.20.1, Fabric API 0.170.1+26.4.1) and the 26.4 rendering, screen and input APIs. Support for Minecraft 26.2 and 26.3 is removed.
+- **Minecraft 26.2, 26.3 and 26.4.1**: the 26.4 rendering, screen and input APIs
+  are supported while 26.2 and 26.3 keep working from the same jar.
+- **Server connection**: keep-alive packets are answered while the client is still
+  loading, so the server does not drop long joins.
+- **Network fixes**: an unset common packet version is treated as version 1.
+- **Settings**: Tab reaches the search box first. Category rows show a white outline
+  when focused and open with Enter or Space.
+- **Icon picker**: the search bar now matches the settings screen, and the grid shows
+  one more row of icons. Browse and Open folder share one footer line; the left and
+  right buttons shrink on a narrow window instead of running under Done.
+- **Radial editor**: the catalog row content sits one pixel higher, so the command
+  hint no longer touches the selection frame.
+- **Ring buttons**: balloons are gone; old layouts reset to the default ring.
+  Auction House, Realm, Badges and Wardrobe are added from the catalog.
+- Pictureless ring icons draw as a square with the label under it.
+- **Radial fill** shows ON, HIDDEN, OFF in the other values' colours.
+
+## Fixed
+
+- **Homes and worlds**: the held item, the hotbar and the HUD no longer go empty
+  while these menus are read.
+- **Social Menu Filter**: chat-log pseudo-players are filtered from the social menu
+  list and player count.
+- **Inventory slots**: the slot highlight and overlay coordinates are correct on 26.4.1.
+
+### Notes
+
+- Requires **Java 25**, Fabric Loader **0.19.5+**, a matching Fabric API and one of
+  Minecraft **26.2**, **26.3** or **26.4.1**.
+- Client-side only: nothing changes in singleplayer or on other servers.
 
 ## [2.1.0-beta3] — 2026-12-14
 

@@ -4,10 +4,10 @@
 
 **AI Disclosure:** AI code generation was extensively used in the creation of this modification.
 
-![Minecraft](https://img.shields.io/badge/Minecraft-26.4.1-blue)
-![Fabric Loader](https://img.shields.io/badge/Fabric%20Loader-0.20.1-green)
-![Fabric API](https://img.shields.io/badge/Fabric%20API-0.170.1%2B26.4.1-green)
-![Version](https://img.shields.io/badge/Version-2.1.0--beta3-orange)
+![Minecraft](https://img.shields.io/badge/Minecraft-26.2%20%7C%2026.3%20%7C%2026.4.1-blue)
+![Fabric Loader](https://img.shields.io/badge/Fabric%20Loader-0.19.5-green)
+![Fabric API](https://img.shields.io/badge/Fabric%20API-0.161%2B26.2%20%2F%200.170%2B26.4.1-green)
+![Version](https://img.shields.io/badge/Version-2.1.0-orange)
 ![Side](https://img.shields.io/badge/Side-Client%20only-lightgrey)
 
 ---
@@ -68,11 +68,11 @@ And more to come.
 
 ## Installation
 
-1. Install [Fabric Loader](https://fabricmc.net/use/) 0.20.1 or newer.
+1. Install [Fabric Loader](https://fabricmc.net/use/) 0.19.5 or newer.
 2. Add [Fabric API](https://modrinth.com/mod/fabric-api).
 3. Drop the OpenOrigins jar into your `mods` folder.
 
-Runs on Minecraft **26.4.1** (26.4.x) with Fabric Loader 0.20.1 or newer. Client-side mod — does nothing in singleplayer or on other servers.
+Runs on Minecraft **26.2**, **26.3** and **26.4.1** (26.4.x) with Fabric Loader 0.19.5 or newer and matching Fabric API. Client-side mod — does nothing in singleplayer or on other servers.
 
 ## Building from source
 
