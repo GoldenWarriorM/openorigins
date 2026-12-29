@@ -14,9 +14,9 @@ import net.minecraft.network.chat.Component;
 
 /**
  * Form for a player-made button: name, command, whether it teleports (and so
- * uses the teleport cooldown and the background queue) and its picture, either
- * one of the server pack's own icons or a PNG from the player's folder. The
- * same form edits and deletes an existing button.
+ * uses the teleport cooldown and the background queue), its fill colour and its
+ * picture, either one of the server pack's own icons or a PNG from the
+ * player's folder. The same form edits and deletes an existing button.
  */
 public final class RadialCustomScreen extends Screen {
   private static final int W = 420;
@@ -29,13 +29,15 @@ public final class RadialCustomScreen extends Screen {
 
   /** Form contents kept across a trip to the icon picker. */
   private record State(String name, String command, boolean teleport, String iconFile,
-      String iconPack) {}
+      String iconPack, String color) {}
 
   private final RadialCustom.Button existing;
   private final State state;
   private EditBox nameBox;
   private EditBox commandBox;
+  private EditBox colorBox;
   private boolean teleport;
+  private boolean colorError;
   private String iconFile;
   private String iconPack;
 
@@ -66,8 +68,8 @@ public final class RadialCustomScreen extends Screen {
         : this.existing == null ? null : this.existing.packIcon();
 
     boolean deletable = this.existing != null;
-    // Title strip, five rows, one hint line, Save/Cancel and the optional Delete.
-    this.panelH = 30 + ROW * 5 + 16 + BUTTON_H + 12 + (deletable ? 24 : 0);
+    // Title strip, six rows, one hint line, Save/Cancel and the optional Delete.
+    this.panelH = 30 + ROW * 6 + 16 + BUTTON_H + 12 + (deletable ? 24 : 0);
     this.panelX = (this.width - W) / 2;
     this.panelY = this.height / 2 - this.panelH / 2;
     this.contentY = this.panelY + 30;
@@ -94,17 +96,29 @@ public final class RadialCustomScreen extends Screen {
       b.setMessage(this.teleportLabel());
     }).bounds(fieldX, this.contentY + ROW * 2 + 2, fieldW, BUTTON_H).build());
 
+    // 24 px colour swatch, then a hex field; empty keeps the automatic colour.
+    int colorY = this.contentY + ROW * 3;
+    String initialColor = this.state != null ? this.state.color()
+        : this.existing == null || this.existing.color() == null ? ""
+        : RadialCustom.formatColor(this.existing.color());
+    this.colorBox = new EditBox(this.font, fieldX + 30, colorY, fieldW - 30, FIELD_H,
+        Component.translatable("menu.openorigins.custom.color_hint"));
+    this.colorBox.setMaxLength(7);
+    this.colorBox.setValue(initialColor);
+    this.colorBox.setResponder(value -> this.colorError = false);
+    this.addRenderableWidget(this.colorBox);
+
     // 24 px slot with the current picture, then the button that opens the picker.
-    int iconY = this.contentY + ROW * 3;
+    int iconY = this.contentY + ROW * 4;
     this.addRenderableWidget(Button.builder(
         Component.translatable("menu.openorigins.custom.choose"), b -> this.chooseIcon())
         .bounds(fieldX + 30, iconY + 2, fieldW - 30, BUTTON_H).build());
 
     this.addRenderableWidget(Button.builder(
         Component.translatable("menu.openorigins.custom.browse"), b -> this.browse())
-        .bounds(fieldX, this.contentY + ROW * 4 + 2, fieldW, BUTTON_H).build());
+        .bounds(fieldX, this.contentY + ROW * 5 + 2, fieldW, BUTTON_H).build());
 
-    int buttonsY = this.contentY + ROW * 5 + 16;
+    int buttonsY = this.contentY + ROW * 6 + 16;
     int half = (W - PAD * 2 - 8) / 2;
     int left = this.panelX + PAD;
     this.addRenderableWidget(Button.builder(Component.translatable("menu.openorigins.custom.save"),
@@ -147,7 +161,7 @@ public final class RadialCustomScreen extends Screen {
           this.iconPack = pack;
           this.iconFile = pack == null ? value : null;
           State kept = new State(this.nameBox.getValue(), this.commandBox.getValue(),
-              this.teleport, this.iconFile, this.iconPack);
+              this.teleport, this.iconFile, this.iconPack, this.colorBox.getValue());
           this.minecraft.gui.setScreen(new RadialCustomScreen(this.existing, kept));
         }));
   }
@@ -176,9 +190,18 @@ public final class RadialCustomScreen extends Screen {
     if (label.isEmpty()) {
       label = command;
     }
+    String rawColor = this.colorBox == null ? "" : this.colorBox.getValue().trim();
+    Integer color = null;
+    if (!rawColor.isEmpty()) {
+      color = RadialCustom.parseColor(rawColor);
+      if (color == null) {
+        this.colorError = true;
+        return;
+      }
+    }
     String id = this.existing != null ? this.existing.id() : RadialCustom.nextId();
     RadialCustom.add(new RadialCustom.Button(id, label, command, this.teleport,
-        this.iconFile, this.iconPack));
+        this.iconFile, this.iconPack, color));
     this.back();
   }
 
@@ -247,8 +270,21 @@ public final class RadialCustomScreen extends Screen {
         this.contentY + 5, labelColor);
     graphics.text(this.font, Component.translatable("menu.openorigins.custom.command"), labelX,
         this.contentY + ROW + 5, labelColor);
+    int colorY = this.contentY + ROW * 3;
+    graphics.text(this.font, Component.translatable("menu.openorigins.custom.color"), labelX,
+        colorY + 5, labelColor);
+    Integer parsedColor = this.colorBox == null ? null
+        : RadialCustom.parseColor(this.colorBox.getValue());
+    int previewRgb = parsedColor != null ? parsedColor
+        : RadialCustom.autoColor(this.existing != null ? this.existing.id()
+            : RadialCustom.nextId());
+    graphics.fill(fieldX, colorY + 1, fieldX + 24, colorY + 19, 0xFF000000 | previewRgb);
+    graphics.fill(fieldX, colorY + 1, fieldX + 24, colorY + 2, edge);
+    graphics.fill(fieldX, colorY + 18, fieldX + 24, colorY + 19, edge);
+    graphics.fill(fieldX, colorY + 1, fieldX + 1, colorY + 19, edge);
+    graphics.fill(fieldX + 23, colorY + 1, fieldX + 24, colorY + 19, edge);
 
-    int iconY = this.contentY + ROW * 3;
+    int iconY = this.contentY + ROW * 4;
     graphics.text(this.font, Component.translatable("menu.openorigins.custom.icon"), labelX,
         iconY + 8, labelColor);
     // Slot behind the picture so an empty choice still reads as a field.
@@ -268,9 +304,10 @@ public final class RadialCustomScreen extends Screen {
       }
     }
 
-    int hintColor = 0xFFAAAAAA;
-    graphics.text(this.font, Component.translatable("menu.openorigins.custom.icon_hint"),
-        labelX, this.contentY + ROW * 5, hintColor);
+    int hintColor = this.colorError ? 0xFFFF5A5A : 0xFFAAAAAA;
+    Component hint = Component.translatable(this.colorError
+        ? "menu.openorigins.custom.color_invalid" : "menu.openorigins.custom.icon_hint");
+    graphics.text(this.font, hint, labelX, this.contentY + ROW * 6, hintColor);
 
     if (this.existing != null) {
       Component label = Component.translatable("menu.openorigins.custom.delete");

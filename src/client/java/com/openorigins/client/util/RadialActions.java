@@ -77,8 +77,9 @@ public final class RadialActions {
           base.yOff(), base.rgb(), base.tile(), base.overlayPath(), false));
     }
     for (RadialCustom.Button custom : RadialCustom.buttons()) {
+      int color = custom.color() != null ? custom.color() : RadialCustom.autoColor(custom.id());
       out.add(new Action(custom.id(), null, custom.label(), custom.command(), custom.teleport(),
-          custom.packIcon(), custom.icon(), 0, colorOf(custom.id()), null, null, true));
+          custom.packIcon(), custom.icon(), 0, color & 0xFFFFFF, null, null, true));
     }
     return out;
   }
@@ -107,30 +108,4 @@ public final class RadialActions {
     return null;
   }
 
-  /** Stable colour per custom id, so its sector is the same on every run. */
-  private static int colorOf(String id) {
-    int hash = 0;
-    for (int i = 0; i < id.length(); i++) {
-      hash = hash * 31 + id.charAt(i);
-    }
-    return hsv(Math.abs(hash % 360) / 360.0F, 0.55F, 1.0F);
-  }
-
-  private static int hsv(float h, float s, float v) {
-    float sector = h * 6.0F;
-    int i = (int) sector % 6;
-    float f = sector - (int) sector;
-    int p = (int) (v * (1 - s) * 255);
-    int q = (int) (v * (1 - f * s) * 255);
-    int t = (int) (v * (1 - (1 - f) * s) * 255);
-    int full = (int) (v * 255);
-    return switch (i) {
-      case 0 -> (full << 16) | (t << 8) | p;
-      case 1 -> (q << 16) | (full << 8) | p;
-      case 2 -> (p << 16) | (full << 8) | t;
-      case 3 -> (p << 16) | (q << 8) | full;
-      case 4 -> (t << 16) | (p << 8) | full;
-      default -> (full << 16) | (p << 8) | q;
-    };
-  }
 }

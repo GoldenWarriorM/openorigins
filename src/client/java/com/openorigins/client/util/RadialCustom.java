@@ -21,7 +21,7 @@ import net.fabricmc.loader.api.FabricLoader;
  * <pre>
  * { "icons": { "spawn": "isles.png" },
  *   "buttons": [ { "id": "custom_1", "label": "Shop", "command": "shop",
- *                  "teleport": false, "icon": "shop.png" } ] }
+ *                  "teleport": false, "icon": "shop.png", "color": "#5FB2FF" } ] }
  * </pre>
  *
  * <p>{@code icons} replaces the picture of a built-in button; a missing entry
@@ -33,9 +33,72 @@ public final class RadialCustom {
   /**
    * @param icon     PNG from the player's icon folder, or null
    * @param packIcon picture from the loaded packs (badges, menus...), or null
+   * @param color    fill RGB ({@code 0xRRGGBB}), or null for the automatic id colour
    */
   public record Button(String id, String label, String command, boolean teleport, String icon,
-      String packIcon) {}
+      String packIcon, Integer color) {
+    public Button(String id, String label, String command, boolean teleport, String icon,
+        String packIcon) {
+      this(id, label, command, teleport, icon, packIcon, null);
+    }
+  }
+
+  /** Parses {@code #RRGGBB}, {@code RRGGBB} or {@code #RGB}; null when invalid. */
+  public static Integer parseColor(String raw) {
+    if (raw == null) {
+      return null;
+    }
+    String s = raw.trim();
+    if (s.startsWith("#")) {
+      s = s.substring(1);
+    }
+    if (s.length() == 3) {
+      s = "" + s.charAt(0) + s.charAt(0) + s.charAt(1) + s.charAt(1)
+          + s.charAt(2) + s.charAt(2);
+    }
+    if (s.length() != 6) {
+      return null;
+    }
+    for (int i = 0; i < s.length(); i++) {
+      if (Character.digit(s.charAt(i), 16) < 0) {
+        return null;
+      }
+    }
+    return Integer.parseInt(s, 16) & 0xFFFFFF;
+  }
+
+  /** Formats an RGB value as {@code #RRGGBB}. */
+  public static String formatColor(int rgb) {
+    return String.format("#%06X", rgb & 0xFFFFFF);
+  }
+
+  /** Stable colour per custom id, used when no explicit fill colour is set. */
+  public static int autoColor(String id) {
+    String safe = id == null ? "" : id;
+    int hash = 0;
+    for (int i = 0; i < safe.length(); i++) {
+      hash = hash * 31 + safe.charAt(i);
+    }
+    return hsv(Math.abs(hash % 360) / 360.0F, 0.55F, 1.0F);
+  }
+
+  private static int hsv(float h, float s, float v) {
+    float sector = h * 6.0F;
+    int i = (int) sector % 6;
+    float f = sector - (int) sector;
+    int p = (int) (v * (1 - s) * 255);
+    int q = (int) (v * (1 - f * s) * 255);
+    int t = (int) (v * (1 - (1 - f) * s) * 255);
+    int full = (int) (v * 255);
+    return switch (i) {
+      case 0 -> (full << 16) | (t << 8) | p;
+      case 1 -> (q << 16) | (full << 8) | p;
+      case 2 -> (p << 16) | (full << 8) | t;
+      case 3 -> (p << 16) | (q << 8) | full;
+      case 4 -> (t << 16) | (p << 8) | full;
+      default -> (full << 16) | (p << 8) | q;
+    };
+  }
 
   private static List<Button> buttons;
   private static Map<String, String> icons;
@@ -134,7 +197,13 @@ public final class RadialCustom {
         boolean teleport = row.has("teleport") && row.get("teleport").getAsBoolean();
         String icon = row.has("icon") ? row.get("icon").getAsString() : null;
         String packIcon = row.has("packIcon") ? row.get("packIcon").getAsString() : null;
-        buttons.add(new Button(id, label, command, teleport, icon, packIcon));
+        Integer color = null;
+        if (row.has("color") && row.get("color").isJsonPrimitive()) {
+          JsonElement value = row.get("color");
+          color = value.getAsJsonPrimitive().isNumber()
+              ? value.getAsInt() & 0xFFFFFF : parseColor(value.getAsString());
+        }
+        buttons.add(new Button(id, label, command, teleport, icon, packIcon, color));
       }
     } catch (Throwable t) {
       DebugLog.warn("[radial] custom buttons unreadable, starting empty", t);
@@ -163,6 +232,9 @@ public final class RadialCustom {
         }
         if (b.packIcon() != null && !b.packIcon().isBlank()) {
           row.addProperty("packIcon", b.packIcon());
+        }
+        if (b.color() != null) {
+          row.addProperty("color", formatColor(b.color()));
         }
         array.add(row);
       }
