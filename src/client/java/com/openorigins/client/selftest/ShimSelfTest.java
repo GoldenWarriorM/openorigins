@@ -8,6 +8,7 @@ import com.openorigins.client.screen.AuctionDbScreen;
 import com.openorigins.client.screen.ConfigScreen;
 import com.openorigins.client.screen.HudPositionScreen;
 import com.openorigins.client.screen.OaEmojiPanel;
+import com.openorigins.client.screen.RadialColorScreen;
 import com.openorigins.client.screen.RadialCustomScreen;
 import com.openorigins.client.screen.RadialEditorScreen;
 import com.openorigins.client.screen.RadialIconScreen;
@@ -561,6 +562,8 @@ public final class ShimSelfTest {
         new SmokeCase("RadialIconScreen",
             () -> RadialIconScreen.forButton("self-test", null, value -> {}), false),
         new SmokeCase("RadialCustomScreen", () -> new RadialCustomScreen(null), false),
+        new SmokeCase("RadialColorScreen",
+            () -> new RadialColorScreen("#5FB2FF", 0x5FB2FF, value -> {}), false),
         new SmokeCase("AuctionDbScreen", AuctionDbScreen::new, false),
         new SmokeCase("SetHomeScreen", SetHomeScreen::new, false));
     smokeIndex = 0;

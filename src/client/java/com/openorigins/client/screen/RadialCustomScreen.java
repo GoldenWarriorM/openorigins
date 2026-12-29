@@ -96,17 +96,22 @@ public final class RadialCustomScreen extends Screen {
       b.setMessage(this.teleportLabel());
     }).bounds(fieldX, this.contentY + ROW * 2 + 2, fieldW, BUTTON_H).build());
 
-    // 24 px colour swatch, then a hex field; empty keeps the automatic colour.
+    // 24 px colour swatch, a hex field and the wheel picker; empty keeps auto.
     int colorY = this.contentY + ROW * 3;
     String initialColor = this.state != null ? this.state.color()
         : this.existing == null || this.existing.color() == null ? ""
         : RadialCustom.formatColor(this.existing.color());
-    this.colorBox = new EditBox(this.font, fieldX + 30, colorY, fieldW - 30, FIELD_H,
+    int pickW = 92;
+    int colorW = fieldW - 30 - 6 - pickW;
+    this.colorBox = new EditBox(this.font, fieldX + 30, colorY, colorW, FIELD_H,
         Component.translatable("menu.openorigins.custom.color_hint"));
     this.colorBox.setMaxLength(7);
     this.colorBox.setValue(initialColor);
     this.colorBox.setResponder(value -> this.colorError = false);
     this.addRenderableWidget(this.colorBox);
+    this.addRenderableWidget(Button.builder(
+        Component.translatable("menu.openorigins.custom.pick"), b -> this.pickColor())
+        .bounds(fieldX + 30 + colorW + 6, colorY - 1, pickW, 20).build());
 
     // 24 px slot with the current picture, then the button that opens the picker.
     int iconY = this.contentY + ROW * 4;
@@ -147,6 +152,28 @@ public final class RadialCustomScreen extends Screen {
       return RadialPackIcons.packValue(this.iconPack);
     }
     return this.iconFile == null || this.iconFile.isBlank() ? null : this.iconFile;
+  }
+
+  /** Opens the circular HSV picker; its answer comes back into this form. */
+  private void pickColor() {
+    if (this.minecraft == null) {
+      return;
+    }
+    String raw = this.colorBox == null ? "" : this.colorBox.getValue().trim();
+    Integer parsed = RadialCustom.parseColor(raw);
+    String id = this.existing != null ? this.existing.id() : RadialCustom.nextId();
+    int rgb = parsed != null ? parsed : RadialCustom.autoColor(id);
+    this.minecraft.gui.setScreen(new RadialColorScreen(raw, rgb,
+        value -> this.reopenWithColor(value)));
+  }
+
+  private void reopenWithColor(String colorText) {
+    if (this.minecraft == null) {
+      return;
+    }
+    State kept = new State(this.nameBox.getValue(), this.commandBox.getValue(),
+        this.teleport, this.iconFile, this.iconPack, colorText);
+    this.minecraft.gui.setScreen(new RadialCustomScreen(this.existing, kept));
   }
 
   /** Opens the shared picker; its answer comes back into this form, not the editor. */

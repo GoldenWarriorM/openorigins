@@ -79,10 +79,61 @@ public final class RadialCustom {
     for (int i = 0; i < safe.length(); i++) {
       hash = hash * 31 + safe.charAt(i);
     }
-    return hsv(Math.abs(hash % 360) / 360.0F, 0.55F, 1.0F);
+    return autoHsv(Math.abs(hash % 360) / 360.0F, 0.55F, 1.0F);
   }
 
-  private static int hsv(float h, float s, float v) {
+  /** Converts hue/saturation/value (0..1) to an opaque RGB value. */
+  public static int hsvToRgb(float h, float s, float v) {
+    float hue = h % 1.0F;
+    if (hue < 0.0F) {
+      hue += 1.0F;
+    }
+    float sat = Math.max(0.0F, Math.min(1.0F, s));
+    float val = Math.max(0.0F, Math.min(1.0F, v));
+    float sector = hue * 6.0F;
+    int i = (int) sector % 6;
+    float f = sector - (int) sector;
+    int p = Math.round(val * (1 - sat) * 255);
+    int q = Math.round(val * (1 - f * sat) * 255);
+    int t = Math.round(val * (1 - (1 - f) * sat) * 255);
+    int full = Math.round(val * 255);
+    return switch (i) {
+      case 0 -> (full << 16) | (t << 8) | p;
+      case 1 -> (q << 16) | (full << 8) | p;
+      case 2 -> (p << 16) | (full << 8) | t;
+      case 3 -> (p << 16) | (q << 8) | full;
+      case 4 -> (t << 16) | (p << 8) | full;
+      default -> (full << 16) | (p << 8) | q;
+    };
+  }
+
+  /** Converts an RGB value to {hue, saturation, value}, each in 0..1. */
+  public static float[] rgbToHsv(int rgb) {
+    float r = ((rgb >> 16) & 0xFF) / 255.0F;
+    float g = ((rgb >> 8) & 0xFF) / 255.0F;
+    float b = (rgb & 0xFF) / 255.0F;
+    float max = Math.max(r, Math.max(g, b));
+    float min = Math.min(r, Math.min(g, b));
+    float delta = max - min;
+    float hue = 0.0F;
+    if (delta > 1.0e-6F) {
+      if (max == r) {
+        hue = ((g - b) / delta) % 6.0F;
+      } else if (max == g) {
+        hue = (b - r) / delta + 2.0F;
+      } else {
+        hue = (r - g) / delta + 4.0F;
+      }
+      hue /= 6.0F;
+      if (hue < 0.0F) {
+        hue += 1.0F;
+      }
+    }
+    float sat = max <= 1.0e-6F ? 0.0F : delta / max;
+    return new float[] {hue, sat, max};
+  }
+
+  private static int autoHsv(float h, float s, float v) {
     float sector = h * 6.0F;
     int i = (int) sector % 6;
     float f = sector - (int) sector;
