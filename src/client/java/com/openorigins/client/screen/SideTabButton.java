@@ -67,9 +67,10 @@ public class SideTabButton extends AbstractWidget {
     // No instant selected fill: selection is shown by the gliding sidebar
     // box and gold bar only (instant fill is reserved for hover).
     graphics.fill(x, y, x + w, y + h, 0x60000000);
-    if (this.isFocused()) {
-      // Tab focus needs its own mark: hover and selection alone leave a
-      // keyboard user unable to see where Tab is.
+    if (this.isFocused() && !this.selected) {
+      // Tab focus needs its own mark on unselected rows: hover and selection
+      // alone leave a keyboard user unable to see where Tab is. The selected
+      // row already has the accent bar and the gliding box.
       graphics.fill(x, y, x + w, y + 1, 0xFFFFFFFF);
       graphics.fill(x, y + h - 1, x + w, y + h, 0xFFFFFFFF);
       graphics.fill(x, y, x + 1, y + h, 0xFFFFFFFF);
