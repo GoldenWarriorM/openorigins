@@ -2,63 +2,36 @@
 
 ## [2.2.0] — 2026-12-29
 
-Stable release of 2.2.0. One jar supports Minecraft **26.2**, **26.3** and **26.4.1**.
-Custom radial buttons can now use their own fill color.
+Stable release of 2.2.0. After testing, this version is stable enough to move from beta to release. One jar supports Minecraft **26.2**, **26.3** and **26.4.1**.
 
 ## Highlights
 
 - One jar for Minecraft 26.2, 26.3 and 26.4.1.
-- Radial menu editor, custom buttons with fill colors and circular color picker,
-  icon picker and homes grid.
-- Homes and worlds refresh modes, with refresh buttons in the teleport menu.
+- Custom radial buttons can set their own fill color, with a circular color picker.
+- Compatibility self-test and fixes for Minecraft 26.4.1.
 
 ## Added
 
-- **Homes and worlds refresh**: a new setting with three modes. `Background` fetches
-  at any time. `While open` fetches only with the teleport menu open, and cancels the
-  request when you close it. `Manual only` waits for the refresh buttons.
-- **Teleport menu**: refresh buttons beside the `Homes` and `Worlds` titles.
-- **Auto expand /ah view**: a new setting, off by default. Turn it on to click the
-  auction house's Expand View button for you, so the wide list opens at once.
-- **Radial menu editor**: move, spin, add, edit or remove ring buttons.
-- **Custom buttons**: any command, optional cooldown, your own picture.
 - **Custom button fill color**: set a hex color for a custom radial button, or leave
   it empty for an automatic color based on the button id.
 - **Circular color picker**: the `Pick color…` button opens a wheel for hue and
   saturation, a brightness bar, a color preview and an `Auto` reset. The hex field
   still accepts manual values.
-- **Icon picker**: your PNGs and the pack's icons, with search.
-- **Homes grid**: up to 21 slots, swipe or scroll to page.
-- **Gestures Compatibility**: gestures render as the player's own body.
-- **Social Menu Filter**: no emoji placeholders or NPC pseudo-players.
-- **Auto Completion Enhancements**: correct emoji, mention and word completion in chat.
 - **Compatibility self-test**: run with `-Dopenorigins.selftest=true` to check every
   version-compatibility helper and open each affected screen. The report is written to
   `logs/openorigins_shim_selftest.txt`.
 
 ## Changed
 
-- **Minecraft 26.2, 26.3 and 26.4.1**: the 26.4 rendering, screen and input APIs
-  are supported while 26.2 and 26.3 keep working from the same jar.
+- **Minecraft 26.2, 26.3 and 26.4.1**: Minecraft 26.4.1 is now supported from the
+  same jar as 26.2 and 26.3. The 26.4 rendering, screen and input APIs are used on
+  26.4.1, while 26.2 and 26.3 keep working.
 - **Server connection**: keep-alive packets are answered while the client is still
   loading, so the server does not drop long joins.
 - **Network fixes**: an unset common packet version is treated as version 1.
-- **Settings**: Tab reaches the search box first. Category rows show a white outline
-  when focused and open with Enter or Space.
-- **Icon picker**: the search bar now matches the settings screen, and the grid shows
-  one more row of icons. Browse and Open folder share one footer line; the left and
-  right buttons shrink on a narrow window instead of running under Done.
-- **Radial editor**: the catalog row content sits one pixel higher, so the command
-  hint no longer touches the selection frame.
-- **Ring buttons**: balloons are gone; old layouts reset to the default ring.
-  Auction House, Realm, Badges and Wardrobe are added from the catalog.
-- Pictureless ring icons draw as a square with the label under it.
-- **Radial fill** shows ON, HIDDEN, OFF in the other values' colours.
 
 ## Fixed
 
-- **Homes and worlds**: the held item, the hotbar and the HUD no longer go empty
-  while these menus are read.
 - **Social Menu Filter**: chat-log pseudo-players are filtered from the social menu
   list and player count.
 - **Inventory slots**: the slot highlight and overlay coordinates are correct on 26.4.1.
