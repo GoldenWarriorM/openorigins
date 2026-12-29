@@ -69,8 +69,6 @@ public final class OpenOriginsConfig {
   /** Server command limiter window for our background fetches. Raising it is
    *  always safe; low values feel snappier but can trip the server anti-spam. */
   private int commandGapMs = 250;
-  /** Client read timeout used when the server sends nothing (vanilla 30 s). */
-  private int readTimeoutSeconds = 30;
   private final java.util.Set<String> servers =
       new java.util.LinkedHashSet<>(DEFAULT_SERVERS);
 
@@ -229,13 +227,6 @@ public final class OpenOriginsConfig {
         } catch (NumberFormatException ignored) {
         }
       }
-      String timeout = props.getProperty("net.read.timeout.seconds");
-      if (timeout != null) {
-        try {
-          readTimeoutSeconds = Math.max(5, Math.min(300, Integer.parseInt(timeout.trim())));
-        } catch (NumberFormatException ignored) {
-        }
-      }
       String parseMode = props.getProperty("homes.parse.mode");
       if (parseMode != null) {
         try {
@@ -277,7 +268,6 @@ public final class OpenOriginsConfig {
     props.setProperty("menu.radial.fill", radialFill.name());
     props.setProperty("homes.parse.mode", homeParseMode.name());
     props.setProperty("bgmenu.command.gap.ms", Integer.toString(commandGapMs));
-    props.setProperty("net.read.timeout.seconds", Integer.toString(readTimeoutSeconds));
     try {
       Files.createDirectories(configPath().getParent());
       try (OutputStream out = Files.newOutputStream(configPath())) {
@@ -359,16 +349,6 @@ public final class OpenOriginsConfig {
   /** Command limiter window in ms: our fetch never follows another send sooner. */
   public synchronized int getCommandGapMs() {
     return commandGapMs;
-  }
-
-  /** Seconds the client waits for server data before "Timed out" (vanilla 30). */
-  public synchronized int getReadTimeoutSeconds() {
-    return readTimeoutSeconds;
-  }
-
-  public synchronized void setReadTimeoutSeconds(int v) {
-    readTimeoutSeconds = Math.max(5, Math.min(300, v));
-    save();
   }
 
   public synchronized void setCommandGapMs(int v) {
@@ -518,7 +498,6 @@ public final class OpenOriginsConfig {
         && ahAutoExpand
         && radialFill == RadialFill.ON
         && commandGapMs == 250
-        && readTimeoutSeconds == 30
         && servers.equals(new java.util.LinkedHashSet<>(DEFAULT_SERVERS));
   }
 
@@ -615,7 +594,6 @@ public final class OpenOriginsConfig {
     radialFill = RadialFill.ON;
     homeParseMode = HomeParseMode.BACKGROUND;
     commandGapMs = 250;
-    readTimeoutSeconds = 30;
     save();
   }
 }

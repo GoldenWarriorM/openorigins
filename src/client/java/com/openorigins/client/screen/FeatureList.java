@@ -722,10 +722,6 @@ public class FeatureList extends ContainerObjectSelectionList<FeatureList.Entry>
       out.add(new ServerRow(this, s));
     }
     out.add(new ServerAddRow(this));
-    out.add(new StepperRow(this, "config.openorigins.read_timeout",
-        "config.openorigins.read_timeout_hint", 5, 300,
-        () -> OpenOriginsConfig.getInstance().getReadTimeoutSeconds(),
-        v -> OpenOriginsConfig.getInstance().setReadTimeoutSeconds(v), 30, 5));
   }
 
   private static String customizeLabel() {

@@ -57,8 +57,6 @@
     "EquipSwapMixin",
     "StrictRecipeMatchMixin",
     "KeepAliveFreezeMixin",
-    "ReadTimeoutMixin",
-    "ReadTimeoutConnectMixin",
     "KeyStateGuardMixin",
     "SocialMenuFilterScreenMixin",
     "SocialMenuFilterListMixin"
