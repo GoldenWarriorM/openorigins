@@ -74,6 +74,7 @@ public final class ShimSelfTest {
   private static int phase; // 0 wait, 1 scene, 2 smoke screens, 3 done
   private static int readyTicks;
   private static int waitTicks;
+  private static boolean oobeDismissed;
   private static int phaseTicks;
   private static long startedAt;
   private static boolean sceneDone;
@@ -124,9 +125,29 @@ public final class ShimSelfTest {
 
   private static void tickWait(Minecraft mc) {
     waitTicks++;
+    Screen current = mc.gui.screen();
+    if (current != null && current.getClass().getName()
+        .equals("net.minecraft.client.gui.screens.AccessibilityOnboardingScreen")) {
+      if (!oobeDismissed) {
+        oobeDismissed = true;
+        try {
+          Method onClose = current.getClass().getMethod("onClose");
+          onClose.invoke(current);
+          LOG.info("[openorigins-selftest] pressed Continue on accessibility onboarding");
+        } catch (Throwable t) {
+          record("accessibility-onboarding", Status.FAIL, message(t));
+        }
+      }
+      readyTicks = 0;
+      if (waitTicks >= 1200) {
+        record("wait-title-screen", Status.FAIL, "title screen did not appear in 1200 ticks");
+        finish(mc);
+      }
+      return;
+    }
     if (mc.font == null || mc.getWindow() == null || mc.getResourceManager() == null
-        || mc.gui.screen() == null
-        || !mc.gui.screen().getClass().getName()
+        || current == null
+        || !current.getClass().getName()
             .equals("net.minecraft.client.gui.screens.TitleScreen")) {
       readyTicks = 0;
       if (waitTicks == 1200) {
@@ -445,7 +466,7 @@ public final class ShimSelfTest {
     public void extractRenderState(GuiGraphicsExtractor gfx) {
       if (!ranChecks) {
         ranChecks = true;
-        runSceneChecks(gfx);
+        runSceneChecks(gfx, this.probePanel);
         sceneDone = true;
       }
       VersionCompat.superExtractRenderState(this, gfx);
@@ -457,7 +478,7 @@ public final class ShimSelfTest {
     }
   }
 
-  private static void runSceneChecks(GuiGraphicsExtractor gfx) {
+  private static void runSceneChecks(GuiGraphicsExtractor gfx, OaEmojiPanel panel) {
     check("scene:gui-pipeline", () -> require(VersionCompat.guiTexturedPipeline() != null,
         "pipeline null with real graphics"));
 
@@ -507,6 +528,11 @@ public final class ShimSelfTest {
           .bounds(4, 4, 70, 16).build();
       VersionCompat.renderWidget(probe, gfx);
     });
+
+    check("scene:emoji-panel-shim", () -> {
+      require(panel != null, "emoji panel was not created");
+      panel.extractRenderState(gfx);
+    });
   }
 
   private static boolean hasBlitMethod(GuiGraphicsExtractor gfx, Object pipeline, String name,
@@ -536,26 +562,13 @@ public final class ShimSelfTest {
             () -> RadialIconScreen.forButton("self-test", null, value -> {}), false),
         new SmokeCase("RadialCustomScreen", () -> new RadialCustomScreen(null), false),
         new SmokeCase("AuctionDbScreen", AuctionDbScreen::new, false),
-        new SmokeCase("SetHomeScreen", SetHomeScreen::new, false),
-        new SmokeCase("ChatEmojiScreen", () -> {
-          try {
-            return createChatScreen();
-          } catch (Exception e) {
-            throw new RuntimeException(e);
-          }
-        }, false));
+        new SmokeCase("SetHomeScreen", SetHomeScreen::new, false));
     smokeIndex = 0;
     smokeTicks = 0;
     currentCase = null;
     currentScreen = null;
     phase = 2;
     openNextSmoke(mc);
-  }
-
-  private static Screen createChatScreen() throws Exception {
-    Constructor<?> ctor = Class.forName("net.minecraft.client.gui.screens.ChatScreen")
-        .getConstructor(String.class, boolean.class);
-    return (Screen) ctor.newInstance("", false);
   }
 
   private static void openNextSmoke(Minecraft mc) {
